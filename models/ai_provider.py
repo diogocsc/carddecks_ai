@@ -100,12 +100,20 @@ class AiProvider(models.AbstractModel):
             raise UserError('Cloudflare image provider is not configured.')
         model = self._param('cloudflare_model',
                             '@cf/black-forest-labs/flux-2-klein-4b')
-        resp = requests.post(
-            'https://api.cloudflare.com/client/v4/accounts/%s/ai/run/%s'
-            % (account, model),
-            headers={'Authorization': 'Bearer ' + token,
-                     'Content-Type': 'application/json'},
-            json={'prompt': prompt, 'steps': 4}, timeout=120)
+        url = ('https://api.cloudflare.com/client/v4/accounts/%s/ai/run/%s'
+               % (account, model))
+        headers = {'Authorization': 'Bearer ' + token}
+        if 'flux-2' in model:
+            resp = requests.post(
+                url, headers=headers, timeout=120,
+                files={'prompt': (None, prompt),
+                       'width': (None, '1024'),
+                       'height': (None, '1024')})
+        else:
+            resp = requests.post(
+                url, headers=dict(headers,
+                                  **{'Content-Type': 'application/json'}),
+                json={'prompt': prompt, 'steps': 4}, timeout=120)
         resp.raise_for_status()
         if resp.headers.get('Content-Type', '').startswith('image/'):
             return base64.b64encode(resp.content).decode()
