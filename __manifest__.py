@@ -1,0 +1,15 @@
+{
+    'name': 'Card Decks AI',
+    'version': '16.0.1.0.0',
+    'summary': 'AI generation of decks, cards and card images for premium users',
+    'category': 'Website',
+    'depends': ['carddecks', 'carddecks_game_premium', 'subscription_plans'],
+    'data': [
+        'security/ir.model.access.csv',
+        'security/rules.xml',
+        'views/ai_views.xml',
+        'views/ai_templates.xml',
+    ],
+    'installable': True,
+    'license': 'LGPL-3',
+}

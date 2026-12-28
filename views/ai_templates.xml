@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="generate_page" name="Generate with AI">
+        <t t-call="website.layout">
+            <div class="container my-5">
+                <h1>Gerar com IA</h1>
+                <p>Saldo: <strong t-esc="balance"/> créditos</p>
+            </div>
+        </t>
+    </template>
+</odoo>

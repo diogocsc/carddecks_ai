@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_ai_generation_tree" model="ir.ui.view">
+        <field name="name">carddecks.ai.generation.tree</field>
+        <field name="model">carddecks.ai.generation</field>
+        <field name="arch" type="xml">
+            <tree><field name="create_date"/><field name="user_id"/><field name="kind"/>
+            <field name="provider"/><field name="state"/><field name="credits"/>
+            <field name="cost_estimate"/><field name="deck_id"/></tree>
+        </field>
+    </record>
+    <record id="action_ai_generation" model="ir.actions.act_window">
+        <field name="name">AI Generations</field>
+        <field name="res_model">carddecks.ai.generation</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+</odoo>
