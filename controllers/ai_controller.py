@@ -271,7 +271,7 @@ class AiController(http.Controller):
             metadata={'credits': str(credits),
                       'user_id': str(request.env.user.id)},
         )
-        return request.redirect(session.url, code=303)
+        return request.redirect(session.url, code=303, local=False)
 
     @http.route('/ai/credits/success', type='http', auth='user', website=True)
     def credits_success(self, session_id='', **kwargs):
