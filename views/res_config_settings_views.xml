@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_carddecks_ai" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.carddecks.ai</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app data-string="Card Decks AI" string="Card Decks AI" name="carddecks_ai">
+                    <block title="Providers">
+                        <setting string="Text Provider">
+                            <field name="carddecks_ai_text_provider"/>
+                        </setting>
+                        <setting string="Image Provider">
+                            <field name="carddecks_ai_image_provider"/>
+                        </setting>
+                    </block>
+                    <block title="API Keys">
+                        <setting string="Cursor">
+                            <field name="carddecks_ai_cursor_api_key" password="True"/>
+                            <field name="carddecks_ai_cursor_model"/>
+                        </setting>
+                        <setting string="OpenAI">
+                            <field name="carddecks_ai_openai_api_key" password="True"/>
+                        </setting>
+                        <setting string="Anthropic">
+                            <field name="carddecks_ai_anthropic_api_key" password="True"/>
+                        </setting>
+                        <setting string="Google">
+                            <field name="carddecks_ai_google_api_key" password="True"/>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+</odoo>

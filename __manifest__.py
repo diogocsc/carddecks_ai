@@ -9,6 +9,7 @@
         'security/rules.xml',
         'views/ai_views.xml',
         'views/ai_templates.xml',
+        'views/res_config_settings_views.xml',
     ],
     'installable': True,
     'license': 'LGPL-3',
