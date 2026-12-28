@@ -10,6 +10,7 @@
         'views/ai_views.xml',
         'views/ai_templates.xml',
         'views/res_config_settings_views.xml',
+        'views/ai_entry_templates.xml',
     ],
     'installable': True,
     'license': 'LGPL-3',
