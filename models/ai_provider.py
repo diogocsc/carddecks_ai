@@ -49,9 +49,14 @@ class AiProvider(models.AbstractModel):
             'https://api.cursor.com/v1/agents', headers=headers, timeout=30,
             json={'prompt': {'text': prompt}, 'model': {'id': model}})
         if resp.status_code == 429:
+            lang = self.env.context.get('lang') or ''
+            if lang.startswith('en'):
+                raise UserError(
+                    'Daily image limit reached. Please try again tomorrow '
+                    '(resets at 00:00 UTC). Your credits were refunded.')
             raise UserError(
-                'Daily image limit reached. Please try again tomorrow '
-                '(resets at 00:00 UTC). Your credits were refunded.')
+                'Limite diário de imagens atingido. Tenta amanhã '
+                '(repõe às 00:00 UTC). Os créditos foram repostos.')
         resp.raise_for_status()
         data = resp.json()
         agent = data.get('agent') or {}
