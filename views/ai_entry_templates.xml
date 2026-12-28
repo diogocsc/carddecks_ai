@@ -89,7 +89,7 @@
     </template>
 
     <template id="deck_card_audio_button" inherit_id="subscription_plans.deck_card" name="Deck card audio button">
-        <xpath expr="//a[contains(@t-attf-href,'/play')]" position="after">
+        <xpath expr="//a[contains(@t-att-href,'/play') or contains(@t-attf-href,'/play')]" position="after">
             <a t-attf-href="/deck/#{deck.id}/audio" class="btn btn-outline-primary ms-1" title="Ouvir em playlist">
                 <i class="fa fa-headphones"></i>
             </a>
@@ -99,6 +99,14 @@
     <template id="my_decks_audio_button" inherit_id="carddecks_game_premium.my_decks_page" name="My Decks audio button">
         <xpath expr="//a[contains(@t-attf-href,'/edit')]" position="after">
             <a t-attf-href="/deck/#{deck.id}/audio" class="btn btn-outline-primary btn-sm ms-1" title="Ouvir em playlist">
+                <i class="fa fa-headphones"></i>
+            </a>
+        </xpath>
+    </template>
+
+    <template id="deck_list_audio_button" inherit_id="subscription_plans.deck_list_page" name="Deck list audio button">
+        <xpath expr="//a[contains(@t-att-href,'/play')]" position="after">
+            <a t-attf-href="/deck/#{deck.id}/audio" class="btn btn-outline-primary ms-1" title="Ouvir em playlist">
                 <i class="fa fa-headphones"></i>
             </a>
         </xpath>
