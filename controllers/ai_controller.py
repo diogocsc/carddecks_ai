@@ -7,6 +7,7 @@ from odoo.http import request
 _logger = logging.getLogger(__name__)
 
 CREDITS_PER_DECK = {12: 10, 24: 20, 36: 28, 48: 35}
+CREDIT_PACKS = {'500': (500, 499), '1500': (1500, 1199)}  # credits, cents EUR
 
 
 class AiController(http.Controller):
@@ -235,4 +236,57 @@ class AiController(http.Controller):
         account = request.env['carddecks.ai.credit.account'].get_or_create(
             request.env.user)
         return request.render('carddecks_ai.credits_page',
-                              {'balance': account.balance})
+                              {'balance': account.balance, 'message': ''})
+
+
+    @http.route('/ai/credits/buy/<string:pack>', type='http', auth='user',
+                website=True, methods=['POST'], csrf=True)
+    def buy_credits(self, pack, **kwargs):
+        import stripe
+        if pack not in CREDIT_PACKS:
+            return request.redirect('/ai/credits')
+        credits, cents = CREDIT_PACKS[pack]
+        config = request.env['stripe.payment'].sudo().get_stripe_config()
+        stripe.api_key = config['secret_key']
+        base = request.httprequest.host_url.rstrip('/')
+        session = stripe.checkout.Session.create(
+            mode='payment',
+            line_items=[{
+                'price_data': {
+                    'currency': 'eur', 'unit_amount': cents,
+                    'product_data': {'name': '%d AI credits' % credits},
+                },
+                'quantity': 1,
+            }],
+            success_url=base + '/ai/credits/success?session_id={CHECKOUT_SESSION_ID}',
+            cancel_url=base + '/ai/credits',
+            client_reference_id=str(request.env.user.id),
+            metadata={'credits': str(credits),
+                      'user_id': str(request.env.user.id)},
+        )
+        return request.redirect(session.url, code=303)
+
+    @http.route('/ai/credits/success', type='http', auth='user', website=True)
+    def credits_success(self, session_id='', **kwargs):
+        import stripe
+        message = ''
+        if session_id:
+            config = request.env['stripe.payment'].sudo().get_stripe_config()
+            stripe.api_key = config['secret_key']
+            session = stripe.checkout.Session.retrieve(session_id)
+            meta = session.get('metadata') or {}
+            if (session.get('payment_status') == 'paid'
+                    and str(meta.get('user_id')) == str(request.env.user.id)):
+                credits = int(meta.get('credits') or 0)
+                Move = request.env['carddecks.ai.credit.move'].sudo()
+                reason = 'Stripe pack %s' % session_id
+                if credits and not Move.search_count([('reason', '=', reason)]):
+                    account = request.env[
+                        'carddecks.ai.credit.account'].get_or_create(
+                            request.env.user)
+                    account.credit(credits, reason)
+                    message = '+%d créditos adicionados. Obrigado!' % credits
+        account = request.env['carddecks.ai.credit.account'].get_or_create(
+            request.env.user)
+        return request.render('carddecks_ai.credits_page', {
+            'balance': account.balance, 'message': message})

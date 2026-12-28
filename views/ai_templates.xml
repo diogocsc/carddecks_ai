@@ -55,15 +55,16 @@
             <div class="container my-5" style="max-width:640px">
                 <h1>Créditos de IA</h1>
                 <p>Saldo: <strong t-esc="balance"/> créditos</p>
+                <div t-if="message" class="alert alert-success" t-esc="message"/>
                 <p>O premium inclui 1000 créditos/mês, repostos no início de cada mês.</p>
                 <div class="row g-3">
                     <div class="col-md-6"><div class="card p-3">
                         <h2 class="h5">500 créditos</h2><p>4,99 €</p>
-                        <button class="btn btn-primary" disabled="disabled">Comprar (em breve)</button>
+                        <form method="post" action="/ai/credits/buy/500"><input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/><button class="btn btn-primary">Comprar</button></form>
                     </div></div>
                     <div class="col-md-6"><div class="card p-3">
                         <h2 class="h5">1500 créditos</h2><p>11,99 €</p>
-                        <button class="btn btn-primary" disabled="disabled">Comprar (em breve)</button>
+                        <form method="post" action="/ai/credits/buy/1500"><input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/><button class="btn btn-primary">Comprar</button></form>
                     </div></div>
                 </div>
             </div>
