@@ -144,3 +144,16 @@ class AiProvider(models.AbstractModel):
         resp = requests.put(url, headers=headers, json=payload, timeout=60)
         resp.raise_for_status()
         return ('https://raw.githubusercontent.com/%s/main/%s' % (repo, path))
+
+
+    def cloudflare_neurons_today(self):
+        """Estimated neurons used today (UTC): ~58 per FLUX image."""
+        from datetime import datetime, time
+        start = datetime.combine(datetime.utcnow().date(), time.min)
+        count = self.env['carddecks.ai.generation'].sudo().search_count([
+            ('provider', '=', 'cloudflare'), ('state', '=', 'done'),
+            ('create_date', '>=', start.strftime('%Y-%m-%d %H:%M:%S'))])
+        used = count * 58
+        return {'images_today': count, 'neurons_used_est': used,
+                'neurons_left_est': max(0, 10000 - used),
+                'images_left_est': max(0, (10000 - used) // 58)}

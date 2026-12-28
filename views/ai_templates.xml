@@ -5,6 +5,7 @@
             <div class="container my-5" style="max-width:640px">
                 <h1>Gerar baralho com IA</h1>
                 <p>Saldo: <strong t-esc="balance"/> créditos</p>
+                <p t-if="cf" class="text-muted">Cloudflare hoje (estimativa): <t t-esc="cf['images_today']"/> imagens, ~<t t-esc="cf['neurons_used_est']"/>/10000 neurons, restam ~<t t-esc="cf['images_left_est']"/> imagens (reset 00:00 UTC)</p>
                 <div t-if="error" class="alert alert-danger" t-esc="error"/>
                 <form method="post" action="/ai/generate/deck">
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>

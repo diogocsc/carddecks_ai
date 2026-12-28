@@ -14,9 +14,13 @@ class AiController(http.Controller):
     @http.route('/ai/generate', type='http', auth='user', website=True)
     def generate_page(self, **kwargs):
         account = request.env['carddecks.ai.credit.account'].get_or_create(request.env.user)
+        cf = {}
+        if request.env.user.has_group('base.group_system'):
+            cf = request.env['carddecks.ai.provider'].cloudflare_neurons_today()
         return request.render('carddecks_ai.generate_page', {
             'balance': account.balance,
             'error': kwargs.get('error', ''),
+            'cf': cf,
         })
 
     @http.route('/ai/generate/deck', type='http', auth='user', website=True,
