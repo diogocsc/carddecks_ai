@@ -99,7 +99,7 @@ class AiProvider(models.AbstractModel):
         if not account or not token:
             raise UserError('Cloudflare image provider is not configured.')
         model = self._param('cloudflare_model',
-                            '@cf/black-forest-labs/flux-1-schnell')
+                            '@cf/black-forest-labs/flux-2-klein-4b')
         resp = requests.post(
             'https://api.cloudflare.com/client/v4/accounts/%s/ai/run/%s'
             % (account, model),
@@ -153,7 +153,7 @@ class AiProvider(models.AbstractModel):
         count = self.env['carddecks.ai.generation'].sudo().search_count([
             ('provider', '=', 'cloudflare'), ('state', '=', 'done'),
             ('create_date', '>=', start.strftime('%Y-%m-%d %H:%M:%S'))])
-        used = count * 58
+        used = count * 104
         return {'images_today': count, 'neurons_used_est': used,
                 'neurons_left_est': max(0, 10000 - used),
-                'images_left_est': max(0, (10000 - used) // 58)}
+                'images_left_est': max(0, (10000 - used) // 104)}

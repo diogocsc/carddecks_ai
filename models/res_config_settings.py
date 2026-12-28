@@ -33,7 +33,7 @@ class ResConfigSettings(models.TransientModel):
         config_parameter='carddecks_ai.cloudflare_api_token')
     carddecks_ai_cloudflare_model = fields.Char(
         string='Cloudflare Image Model',
-        default='@cf/black-forest-labs/flux-1-schnell',
+        default='@cf/black-forest-labs/flux-2-klein-4b',
         config_parameter='carddecks_ai.cloudflare_model')
     carddecks_ai_github_token = fields.Char(
         string='GitHub Token (relationalgames_images)',
