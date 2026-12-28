@@ -105,10 +105,10 @@
     </template>
 
     <template id="deck_list_audio_button" inherit_id="subscription_plans.deck_list_page" name="Deck list audio button">
-        <xpath expr="//div[hasclass('d-flex') and hasclass('gap-2')]" position="attributes">
+        <xpath expr="//a[contains(@t-att-href,'/play')]/.." position="attributes">
             <attribute name="style">flex-wrap:wrap</attribute>
         </xpath>
-        <xpath expr="(//div[hasclass('d-flex') and hasclass('gap-2')])[position()>1]" position="attributes">
+        <xpath expr="(//a[contains(@t-att-href,'/play')])[position()>1]/.." position="attributes">
             <attribute name="style">flex-wrap:wrap</attribute>
         </xpath>
         <xpath expr="//a[contains(@t-att-href,'/play')]" position="after">
