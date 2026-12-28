@@ -2,7 +2,7 @@
 
 Config parameters:
   carddecks_ai.text_provider   cursor|openai|anthropic|google
-  carddecks_ai.image_provider  openai|google
+  carddecks_ai.image_provider  cloudflare|openai|google
   carddecks_ai.<provider>_api_key
   carddecks_ai.<provider>_model
 """
@@ -26,7 +26,7 @@ class AiProvider(models.AbstractModel):
         return self._param('text_provider', 'cursor')
 
     def image_provider(self):
-        return self._param('image_provider', 'openai')
+        return self._param('image_provider', 'cloudflare')
 
     def generate_text(self, prompt):
         provider = self.text_provider()
@@ -81,3 +81,43 @@ class AiProvider(models.AbstractModel):
 
     def _text_google(self, prompt, key):
         raise UserError('Google provider: to implement.')
+
+
+    def generate_image(self, prompt):
+        """Return base64 PNG/JPEG string."""
+        provider = self.image_provider()
+        method = getattr(self, '_image_' + provider, None)
+        if not method:
+            raise UserError('Unknown AI image provider: %s' % provider)
+        return method(prompt)
+
+    def _image_cloudflare(self, prompt):
+        import base64
+        import requests
+        account = self._param('cloudflare_account_id')
+        token = self._param('cloudflare_api_token')
+        if not account or not token:
+            raise UserError('Cloudflare image provider is not configured.')
+        model = self._param('cloudflare_model',
+                            '@cf/black-forest-labs/flux-1-schnell')
+        resp = requests.post(
+            'https://api.cloudflare.com/client/v4/accounts/%s/ai/run/%s'
+            % (account, model),
+            headers={'Authorization': 'Bearer ' + token,
+                     'Content-Type': 'application/json'},
+            json={'prompt': prompt, 'steps': 4}, timeout=120)
+        resp.raise_for_status()
+        if resp.headers.get('Content-Type', '').startswith('image/'):
+            return base64.b64encode(resp.content).decode()
+        data = resp.json()
+        result = data.get('result') or {}
+        if result.get('image'):
+            return result['image']
+        raise UserError('Cloudflare image: unexpected response %s'
+                        % str(data)[:300])
+
+    def _image_openai(self, prompt):
+        raise UserError('OpenAI image provider: to implement.')
+
+    def _image_google(self, prompt):
+        raise UserError('Google image provider: to implement.')

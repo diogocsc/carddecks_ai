@@ -47,7 +47,24 @@
                         <button type="submit" class="btn btn-primary btn-sm">Gerar</button>
                     </div>
                 </form>
+                <form t-attf-action="/ai/generate/cover/#{deck.id}" method="post" class="mt-2">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <button type="submit" class="btn btn-outline-primary btn-sm">
+                        <i class="fa fa-picture-o me-1"></i>Gerar capa com IA — 15 créditos
+                    </button>
+                </form>
             </div>
+        </xpath>
+    </template>
+
+    <template id="edit_deck_ai_card_image" inherit_id="carddecks_game_premium.deck_edit_page" name="Edit Deck AI card image">
+        <xpath expr="//div[hasclass('deck-card-actions')]" position="inside">
+            <form t-attf-action="/ai/generate/card-image/#{deck.id}/#{card.id}" method="post">
+                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                <button type="submit" class="btn btn-outline-primary btn-sm" title="Gerar imagem com IA — 10 créditos">
+                    <i class="fa fa-magic me-1"></i>Imagem IA
+                </button>
+            </form>
         </xpath>
     </template>
 </odoo>

@@ -105,3 +105,60 @@ class AiController(http.Controller):
                 pass
             generation.write({'state': 'failed', 'error': str(e)})
         return request.redirect('/my/deck/%d/edit' % deck.id)
+
+
+    def _generate_image_for(self, deck, kind, credits, prompt, apply):
+        env = request.env
+        account = env['carddecks.ai.credit.account'].get_or_create(env.user)
+        generation = env['carddecks.ai.generation'].sudo().create({
+            'user_id': env.user.id, 'kind': kind, 'credits': credits,
+            'prompt': prompt[:500], 'state': 'running', 'deck_id': deck.id})
+        try:
+            account.debit(credits, '%s: %s' % (kind, deck.name[:80]))
+            image_b64 = env['carddecks.ai.provider'].generate_image(prompt)
+            apply(image_b64)
+            generation.write({'state': 'done',
+                              'provider': env['carddecks.ai.provider'].image_provider()})
+        except Exception as e:
+            _logger.exception('AI image generation failed')
+            try:
+                account.credit(credits, 'Refund failed generation')
+            except Exception:
+                pass
+            generation.write({'state': 'failed', 'error': str(e)})
+
+    @http.route('/ai/generate/cover/<int:deck_id>', type='http', auth='user',
+                website=True, methods=['POST'], csrf=True)
+    def generate_cover(self, deck_id, **kwargs):
+        env = request.env
+        deck = env['carddecks.deck'].sudo().browse(deck_id)
+        if not deck.exists() or deck.creator_user_id.id != env.user.id:
+            return request.redirect('/my/decks')
+        prompt = ('Warm flat editorial illustration, square deck cover, no text, '
+                  'cream background, red turquoise periwinkle gold palette, '
+                  'people in conversation. Theme: %s. %s'
+                  % (deck.name, deck.description or ''))
+        self._generate_image_for(
+            deck, 'cover', 15, prompt,
+            lambda img: deck.write({'image': img}))
+        return request.redirect('/my/deck/%d/edit' % deck.id)
+
+    @http.route('/ai/generate/card-image/<int:deck_id>/<int:card_id>',
+                type='http', auth='user', website=True, methods=['POST'],
+                csrf=True)
+    def generate_card_image(self, deck_id, card_id, **kwargs):
+        env = request.env
+        deck = env['carddecks.deck'].sudo().browse(deck_id)
+        card = env['carddecks.card'].sudo().browse(card_id)
+        if (not deck.exists() or not card.exists()
+                or deck.creator_user_id.id != env.user.id
+                or card.deck.id != deck.id):
+            return request.redirect('/my/decks')
+        prompt = ('Warm flat editorial illustration, square, no text, cream '
+                  'background, red turquoise periwinkle gold palette, '
+                  'illustrating this conversation card: %s' % card.cardText)
+        self._generate_image_for(
+            deck, 'card_image', 10, prompt,
+            lambda img: card.write({'image': img,
+                                    'image_has_text_below': True}))
+        return request.redirect('/my/deck/%d/edit' % deck.id)

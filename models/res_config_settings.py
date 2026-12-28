@@ -10,8 +10,9 @@ class ResConfigSettings(models.TransientModel):
     ], string='AI Text Provider', default='cursor',
         config_parameter='carddecks_ai.text_provider')
     carddecks_ai_image_provider = fields.Selection([
+        ('cloudflare', 'Cloudflare Workers AI (free tier)'),
         ('openai', 'OpenAI'), ('google', 'Google (Gemini)'),
-    ], string='AI Image Provider', default='openai',
+    ], string='AI Image Provider', default='cloudflare',
         config_parameter='carddecks_ai.image_provider')
     carddecks_ai_cursor_api_key = fields.Char(
         string='Cursor API Key', config_parameter='carddecks_ai.cursor_api_key')
@@ -24,3 +25,13 @@ class ResConfigSettings(models.TransientModel):
         string='Anthropic API Key', config_parameter='carddecks_ai.anthropic_api_key')
     carddecks_ai_google_api_key = fields.Char(
         string='Google API Key', config_parameter='carddecks_ai.google_api_key')
+    carddecks_ai_cloudflare_account_id = fields.Char(
+        string='Cloudflare Account ID',
+        config_parameter='carddecks_ai.cloudflare_account_id')
+    carddecks_ai_cloudflare_api_token = fields.Char(
+        string='Cloudflare API Token',
+        config_parameter='carddecks_ai.cloudflare_api_token')
+    carddecks_ai_cloudflare_model = fields.Char(
+        string='Cloudflare Image Model',
+        default='@cf/black-forest-labs/flux-1-schnell',
+        config_parameter='carddecks_ai.cloudflare_model')
