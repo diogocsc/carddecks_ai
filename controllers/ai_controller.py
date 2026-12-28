@@ -151,7 +151,7 @@ class AiController(http.Controller):
                   % (deck.name, deck.description or ''))
         def apply(img):
             url = env['carddecks.ai.provider'].upload_image_to_github(
-                'decks/%d/cover.png' % deck.id, img)
+                'decks/%d/cover-%d.png' % (deck.id, int(__import__('time').time())), img)
             if url:
                 deck.write({'url': url, 'image': img})
             else:
@@ -175,7 +175,7 @@ class AiController(http.Controller):
                   'illustrating this conversation card: %s' % card.cardText)
         def apply(img):
             url = env['carddecks.ai.provider'].upload_image_to_github(
-                'decks/%d/card-%d.png' % (deck.id, card.id), img)
+                'decks/%d/card-%d-%d.png' % (deck.id, card.id, int(__import__('time').time())), img)
             vals = {'image': img, 'image_has_text_below': True}
             if url:
                 vals['url'] = url
@@ -200,13 +200,13 @@ class AiController(http.Controller):
             'conversation. Theme: %s. %s' % (deck.name, deck.description or ''))
         def apply_cover(img):
             url = env['carddecks.ai.provider'].upload_image_to_github(
-                'decks/%d/cover.png' % deck.id, img)
+                'decks/%d/cover-%d.png' % (deck.id, int(__import__('time').time())), img)
             deck.write({'url': url, 'image': img} if url else {'image': img})
         self._generate_image_for(deck, 'cover', 15, cover_prompt, apply_cover)
         for card in cards:
             def apply(img, card=card):
                 url = env['carddecks.ai.provider'].upload_image_to_github(
-                    'decks/%d/card-%d.png' % (deck.id, card.id), img)
+                    'decks/%d/card-%d-%d.png' % (deck.id, card.id, int(__import__('time').time())), img)
                 vals = {'image': img, 'image_has_text_below': True}
                 if url:
                     vals['url'] = url
