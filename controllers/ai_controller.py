@@ -138,9 +138,14 @@ class AiController(http.Controller):
                   'cream background, red turquoise periwinkle gold palette, '
                   'people in conversation. Theme: %s. %s'
                   % (deck.name, deck.description or ''))
-        self._generate_image_for(
-            deck, 'cover', 15, prompt,
-            lambda img: deck.write({'image': img}))
+        def apply(img):
+            url = env['carddecks.ai.provider'].upload_image_to_github(
+                'decks/%d/cover.png' % deck.id, img)
+            if url:
+                deck.write({'url': url, 'image': img})
+            else:
+                deck.write({'image': img})
+        self._generate_image_for(deck, 'cover', 15, prompt, apply)
         return request.redirect('/my/deck/%d/edit' % deck.id)
 
     @http.route('/ai/generate/card-image/<int:deck_id>/<int:card_id>',
@@ -157,8 +162,12 @@ class AiController(http.Controller):
         prompt = ('Warm flat editorial illustration, square, no text, cream '
                   'background, red turquoise periwinkle gold palette, '
                   'illustrating this conversation card: %s' % card.cardText)
-        self._generate_image_for(
-            deck, 'card_image', 10, prompt,
-            lambda img: card.write({'image': img,
-                                    'image_has_text_below': True}))
+        def apply(img):
+            url = env['carddecks.ai.provider'].upload_image_to_github(
+                'decks/%d/card-%d.png' % (deck.id, card.id), img)
+            vals = {'image': img, 'image_has_text_below': True}
+            if url:
+                vals['url'] = url
+            card.write(vals)
+        self._generate_image_for(deck, 'card_image', 10, prompt, apply)
         return request.redirect('/my/deck/%d/edit' % deck.id)

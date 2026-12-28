@@ -121,3 +121,26 @@ class AiProvider(models.AbstractModel):
 
     def _image_google(self, prompt):
         raise UserError('Google image provider: to implement.')
+
+
+    def upload_image_to_github(self, path, image_b64):
+        """Commit image (base64) to the images repo; return raw URL or ''."""
+        import requests
+        token = self._param('github_token')
+        repo = self._param('github_images_repo',
+                           'diogocsc/relationalgames_images')
+        if not token:
+            return ''
+        headers = {'Authorization': 'Bearer ' + token,
+                   'Accept': 'application/vnd.github+json'}
+        url = 'https://api.github.com/repos/%s/contents/%s' % (repo, path)
+        sha = None
+        existing = requests.get(url, headers=headers, timeout=30)
+        if existing.status_code == 200:
+            sha = existing.json().get('sha')
+        payload = {'message': 'AI image %s' % path, 'content': image_b64}
+        if sha:
+            payload['sha'] = sha
+        resp = requests.put(url, headers=headers, json=payload, timeout=60)
+        resp.raise_for_status()
+        return ('https://raw.githubusercontent.com/%s/main/%s' % (repo, path))

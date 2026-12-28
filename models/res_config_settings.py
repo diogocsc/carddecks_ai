@@ -35,3 +35,9 @@ class ResConfigSettings(models.TransientModel):
         string='Cloudflare Image Model',
         default='@cf/black-forest-labs/flux-1-schnell',
         config_parameter='carddecks_ai.cloudflare_model')
+    carddecks_ai_github_token = fields.Char(
+        string='GitHub Token (relationalgames_images)',
+        config_parameter='carddecks_ai.github_token')
+    carddecks_ai_github_images_repo = fields.Char(
+        string='GitHub Images Repo', default='diogocsc/relationalgames_images',
+        config_parameter='carddecks_ai.github_images_repo')
