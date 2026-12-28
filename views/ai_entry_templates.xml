@@ -79,4 +79,12 @@
             </form>
         </xpath>
     </template>
+
+    <template id="deck_detail_audio_button" inherit_id="subscription_plans.deck_detail_page" name="Deck audio button">
+        <xpath expr="//h1" position="after">
+            <a t-attf-href="/deck/#{deck.id}/audio" class="btn btn-outline-primary btn-sm mt-2">
+                <i class="fa fa-headphones me-1"></i>Ouvir em playlist
+            </a>
+        </xpath>
+    </template>
 </odoo>
