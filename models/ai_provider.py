@@ -39,19 +39,39 @@ class AiProvider(models.AbstractModel):
         return method(prompt, key)
 
     def _text_cursor(self, prompt, key):
-        try:
-            from cursor_sdk import Agent, AgentOptions, CloudAgentOptions
-        except ImportError:
-            raise UserError('cursor-sdk is not installed on the server.')
+        """Cursor Cloud Agents REST API (no SDK: server Python is 3.9)."""
+        import time
+        import requests
+        headers = {'Authorization': 'Bearer ' + key,
+                   'Content-Type': 'application/json'}
         model = self._param('cursor_model', 'composer-2.5')
-        result = Agent.prompt(
-            prompt,
-            AgentOptions(api_key=key, model=model,
-                         cloud=CloudAgentOptions(repos=[])),
-        )
-        if getattr(result, 'status', '') != 'finished' and not getattr(result, 'result', None):
-            raise UserError('Cursor generation failed: %s' % getattr(result, 'status', 'unknown'))
-        return result.result
+        resp = requests.post(
+            'https://api.cursor.com/v1/agents', headers=headers, timeout=30,
+            json={'prompt': {'text': prompt}, 'model': {'id': model}})
+        resp.raise_for_status()
+        data = resp.json()
+        agent = data.get('agent') or {}
+        run = data.get('run') or {}
+        agent_id = agent.get('id') or data.get('id')
+        run_id = run.get('id') or agent.get('latestRunId')
+        if not agent_id or not run_id:
+            raise UserError('Cursor API: unexpected response %s' % str(data)[:300])
+        for _ in range(60):
+            time.sleep(5)
+            r = requests.get(
+                'https://api.cursor.com/v1/agents/%s/runs/%s' % (agent_id, run_id),
+                headers=headers, timeout=30)
+            r.raise_for_status()
+            run = r.json()
+            status = (run.get('status') or '').lower()
+            if status in ('finished', 'completed', 'succeeded', 'done'):
+                result = run.get('result') or run.get('output') or ''
+                if isinstance(result, dict):
+                    result = result.get('text') or str(result)
+                return result
+            if status in ('failed', 'error', 'cancelled', 'canceled'):
+                raise UserError('Cursor generation %s' % status)
+        raise UserError('Cursor generation timed out.')
 
     def _text_openai(self, prompt, key):
         raise UserError('OpenAI provider: to implement.')

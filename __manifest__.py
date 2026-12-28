@@ -12,5 +12,4 @@
     ],
     'installable': True,
     'license': 'LGPL-3',
-    'external_dependencies': {'python': ['cursor_sdk']},
 }
