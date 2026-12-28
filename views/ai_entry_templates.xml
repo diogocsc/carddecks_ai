@@ -106,12 +106,12 @@
 
     <template id="deck_list_audio_button" inherit_id="subscription_plans.deck_list_page" name="Deck list audio button">
         <xpath expr="//a[contains(@t-att-href,'/play')]" position="after">
-            <a t-attf-href="/deck/#{deck.id}/audio" class="btn btn-outline-primary w-100" style="white-space:nowrap" title="Ouvir em playlist">
+            <a t-attf-href="/deck/#{deck.id}/audio" class="btn btn-outline-primary w-100" style="white-space:nowrap;padding-left:4px;padding-right:4px" title="Ouvir em playlist">
                 <i class="fa fa-headphones me-1"></i><t t-if="not (request.context.get('lang') or '').startswith('en')">Ouvir</t><t t-else="">Listen</t>
             </a>
         </xpath>
         <xpath expr="(//a[contains(@t-att-href,'/play')])[position()>1]" position="after">
-            <a t-attf-href="/deck/#{deck.id}/audio" class="btn btn-outline-primary w-100" style="white-space:nowrap" title="Ouvir em playlist">
+            <a t-attf-href="/deck/#{deck.id}/audio" class="btn btn-outline-primary w-100" style="white-space:nowrap;padding-left:4px;padding-right:4px" title="Ouvir em playlist">
                 <i class="fa fa-headphones me-1"></i><t t-if="not (request.context.get('lang') or '').startswith('en')">Ouvir</t><t t-else="">Listen</t>
             </a>
         </xpath>
