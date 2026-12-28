@@ -21,7 +21,7 @@ class AiController(http.Controller):
 
     @http.route('/ai/generate/deck', type='http', auth='user', website=True,
                 methods=['POST'], csrf=True)
-    def generate_deck(self, theme='', tone='mixed', count='24', lang='pt', **kwargs):
+    def generate_deck(self, theme='', tone='mixed', count='24', lang='pt', with_images=None, **kwargs):
         env = request.env
         count = int(count) if str(count).isdigit() else 24
         credits = CREDITS_PER_DECK.get(count, 20)
@@ -52,6 +52,8 @@ class AiController(http.Controller):
                 Card.create({'deck': deck.id, 'cardText': card_text})
             generation.write({'state': 'done', 'deck_id': deck.id,
                               'provider': env['carddecks.ai.provider'].text_provider()})
+            if with_images:
+                self._generate_all_images(deck)
             return request.redirect('/my/deck/%d/edit' % deck.id)
         except Exception as e:
             _logger.exception('AI deck generation failed')
@@ -170,4 +172,45 @@ class AiController(http.Controller):
                 vals['url'] = url
             card.write(vals)
         self._generate_image_for(deck, 'card_image', 10, prompt, apply)
+        return request.redirect('/my/deck/%d/edit' % deck.id)
+
+
+    def _card_image_prompt(self, card):
+        return ('Warm flat editorial illustration, square, absolutely no text, '
+                'no letters, no words, no typography, no signage, cream '
+                'background, red turquoise periwinkle gold palette, '
+                'illustrating this conversation card: %s' % card.cardText)
+
+    def _generate_all_images(self, deck):
+        env = request.env
+        cards = env['carddecks.card'].sudo().search([('deck', '=', deck.id)])
+        cover_prompt = (
+            'Warm flat editorial illustration, square deck cover, absolutely '
+            'no text, no letters, no words, no typography, no signage, cream '
+            'background, red turquoise periwinkle gold palette, people in '
+            'conversation. Theme: %s. %s' % (deck.name, deck.description or ''))
+        def apply_cover(img):
+            url = env['carddecks.ai.provider'].upload_image_to_github(
+                'decks/%d/cover.png' % deck.id, img)
+            deck.write({'url': url, 'image': img} if url else {'image': img})
+        self._generate_image_for(deck, 'cover', 15, cover_prompt, apply_cover)
+        for card in cards:
+            def apply(img, card=card):
+                url = env['carddecks.ai.provider'].upload_image_to_github(
+                    'decks/%d/card-%d.png' % (deck.id, card.id), img)
+                vals = {'image': img, 'image_has_text_below': True}
+                if url:
+                    vals['url'] = url
+                card.write(vals)
+            self._generate_image_for(
+                deck, 'card_image', 10, self._card_image_prompt(card), apply)
+
+    @http.route('/ai/generate/all-images/<int:deck_id>', type='http',
+                auth='user', website=True, methods=['POST'], csrf=True)
+    def generate_all_images(self, deck_id, **kwargs):
+        env = request.env
+        deck = env['carddecks.deck'].sudo().browse(deck_id)
+        if not deck.exists() or deck.creator_user_id.id != env.user.id:
+            return request.redirect('/my/decks')
+        self._generate_all_images(deck)
         return request.redirect('/my/deck/%d/edit' % deck.id)
