@@ -134,7 +134,7 @@ class AiController(http.Controller):
         deck = env['carddecks.deck'].sudo().browse(deck_id)
         if not deck.exists() or deck.creator_user_id.id != env.user.id:
             return request.redirect('/my/decks')
-        prompt = ('Warm flat editorial illustration, square deck cover, no text, '
+        prompt = ('Warm flat editorial illustration, square deck cover, absolutely no text, no letters, no words, no typography, no signage, '
                   'cream background, red turquoise periwinkle gold palette, '
                   'people in conversation. Theme: %s. %s'
                   % (deck.name, deck.description or ''))
@@ -159,7 +159,7 @@ class AiController(http.Controller):
                 or deck.creator_user_id.id != env.user.id
                 or card.deck.id != deck.id):
             return request.redirect('/my/decks')
-        prompt = ('Warm flat editorial illustration, square, no text, cream '
+        prompt = ('Warm flat editorial illustration, square, absolutely no text, no letters, no words, no typography, no signage, cream '
                   'background, red turquoise periwinkle gold palette, '
                   'illustrating this conversation card: %s' % card.cardText)
         def apply(img):
