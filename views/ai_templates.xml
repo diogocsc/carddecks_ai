@@ -2,9 +2,45 @@
 <odoo>
     <template id="generate_page" name="Generate with AI">
         <t t-call="website.layout">
-            <div class="container my-5">
-                <h1>Gerar com IA</h1>
+            <div class="container my-5" style="max-width:640px">
+                <h1>Gerar baralho com IA</h1>
                 <p>Saldo: <strong t-esc="balance"/> créditos</p>
+                <div t-if="error" class="alert alert-danger" t-esc="error"/>
+                <form method="post" action="/ai/generate/deck">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <div class="mb-3">
+                        <label class="form-label">Tema</label>
+                        <input name="theme" class="form-control" required="required"
+                               placeholder="Ex.: conversas para casais, equipa nova, avós e netos"/>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Tom</label>
+                        <select name="tone" class="form-select">
+                            <option value="icebreaker">Quebra-gelo</option>
+                            <option value="deep">Profunda</option>
+                            <option value="fun">Divertida</option>
+                            <option value="mixed" selected="selected">Mista</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Cartas</label>
+                        <select name="count" class="form-select">
+                            <option value="12">12 cartas — 10 créditos</option>
+                            <option value="24" selected="selected">24 cartas — 20 créditos</option>
+                            <option value="36">36 cartas — 28 créditos</option>
+                            <option value="48">48 cartas — 35 créditos</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Língua</label>
+                        <select name="lang" class="form-select">
+                            <option value="pt">Português</option>
+                            <option value="en">English</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Gerar baralho</button>
+                    <p class="text-muted mt-2">O baralho nasce privado, em rascunho, para reveres antes de publicar.</p>
+                </form>
             </div>
         </t>
     </template>

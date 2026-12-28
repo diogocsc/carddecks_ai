@@ -1,5 +1,12 @@
+import json
+import logging
+
 from odoo import http
 from odoo.http import request
+
+_logger = logging.getLogger(__name__)
+
+CREDITS_PER_DECK = {12: 10, 24: 20, 36: 28, 48: 35}
 
 
 class AiController(http.Controller):
@@ -9,4 +16,49 @@ class AiController(http.Controller):
         account = request.env['carddecks.ai.credit.account'].get_or_create(request.env.user)
         return request.render('carddecks_ai.generate_page', {
             'balance': account.balance,
+            'error': kwargs.get('error', ''),
         })
+
+    @http.route('/ai/generate/deck', type='http', auth='user', website=True,
+                methods=['POST'], csrf=True)
+    def generate_deck(self, theme='', tone='mixed', count='24', lang='pt', **kwargs):
+        env = request.env
+        count = int(count) if str(count).isdigit() else 24
+        credits = CREDITS_PER_DECK.get(count, 20)
+        account = env['carddecks.ai.credit.account'].get_or_create(env.user)
+        generation = env['carddecks.ai.generation'].sudo().create({
+            'user_id': env.user.id, 'kind': 'deck', 'credits': credits,
+            'prompt': theme, 'state': 'running',
+        })
+        try:
+            account.debit(credits, 'Generate deck: %s' % theme[:80])
+            prompt = (
+                'Create a conversation card deck about "%s". Tone: %s. '
+                'Exactly %d cards. Language: %s. '
+                'Reply ONLY with JSON: {"name": "...", "description": "...", '
+                '"cards": ["...", "..."]}. Each card is one question or prompt, '
+                'warm and open-ended, no numbering.'
+                % (theme, tone, count, 'Portuguese (pt-PT)' if lang == 'pt' else 'English'))
+            text = env['carddecks.ai.provider'].generate_text(prompt)
+            data = json.loads(text[text.index('{'):text.rindex('}') + 1])
+            deck = env['carddecks.deck'].sudo().create({
+                'name': data.get('name') or theme,
+                'description': data.get('description') or '',
+                'creator_user_id': env.user.id,
+                'is_public': False,
+            })
+            Card = env['carddecks.card'].sudo()
+            for card_text in data.get('cards', [])[:count]:
+                Card.create({'deck': deck.id, 'cardText': card_text})
+            generation.write({'state': 'done', 'deck_id': deck.id,
+                              'provider': env['carddecks.ai.provider'].text_provider()})
+            return request.redirect('/my/deck/%d/edit' % deck.id)
+        except Exception as e:
+            _logger.exception('AI deck generation failed')
+            if generation.state == 'running':
+                try:
+                    account.credit(credits, 'Refund failed generation')
+                except Exception:
+                    pass
+            generation.write({'state': 'failed', 'error': str(e)})
+            return request.redirect('/ai/generate?error=' + str(e)[:200])

@@ -39,7 +39,19 @@ class AiProvider(models.AbstractModel):
         return method(prompt, key)
 
     def _text_cursor(self, prompt, key):
-        raise UserError('Cursor provider: to implement with Cursor SDK/API.')
+        try:
+            from cursor_sdk import Agent, AgentOptions, CloudAgentOptions
+        except ImportError:
+            raise UserError('cursor-sdk is not installed on the server.')
+        model = self._param('cursor_model', 'composer-2.5')
+        result = Agent.prompt(
+            prompt,
+            AgentOptions(api_key=key, model=model,
+                         cloud=CloudAgentOptions(repos=[])),
+        )
+        if getattr(result, 'status', '') != 'finished' and not getattr(result, 'result', None):
+            raise UserError('Cursor generation failed: %s' % getattr(result, 'status', 'unknown'))
+        return result.result
 
     def _text_openai(self, prompt, key):
         raise UserError('OpenAI provider: to implement.')
