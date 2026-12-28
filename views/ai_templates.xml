@@ -70,4 +70,50 @@
             </div>
         </t>
     </template>
+
+    <template id="audio_playlist_page" name="Audio Playlist">
+        <t t-call="website.layout">
+            <div class="container my-5" style="max-width:640px">
+                <h1 t-esc="deck.name"/>
+                <p>Ouvir as cartas em playlist, com pausa entre cada uma.</p>
+                <label>Pausa (segundos):
+                    <input id="pause" type="number" min="0" max="600"
+                           t-att-value="pause" class="form-control d-inline-block" style="width:90px"/>
+                </label>
+                <div class="my-3">
+                    <button id="play" class="btn btn-primary">▶ Ouvir</button>
+                    <button id="stop" class="btn btn-outline-secondary">■ Parar</button>
+                    <button id="next" class="btn btn-outline-primary">Seguinte ›</button>
+                </div>
+                <div id="now" class="alert alert-light" style="min-height:80px"></div>
+                <ol id="list">
+                    <li t-foreach="cards" t-as="card" t-att-data-text="card.cardText">
+                        <span t-esc="card.cardText"/>
+                    </li>
+                </ol>
+                <script>
+                (function(){
+                  var items=[].slice.call(document.querySelectorAll('#list li'));
+                  var i=0,timer=null,playing=false;
+                  var now=document.getElementById('now');
+                  function speak(){
+                    if(!playing||i&gt;=items.length){playing=false;now.textContent='Fim.';return;}
+                    items.forEach(function(el,j){el.style.fontWeight=j===i?'bold':'normal';});
+                    now.textContent=items[i].dataset.text;
+                    var u=new SpeechSynthesisUtterance(items[i].dataset.text);
+                    u.lang='<t t-esc="lang"/>';
+                    u.onend=function(){
+                      var p=parseInt(document.getElementById('pause').value||'60',10);
+                      timer=setTimeout(function(){i++;speak();},p*1000);
+                    };
+                    speechSynthesis.cancel();speechSynthesis.speak(u);
+                  }
+                  document.getElementById('play').onclick=function(){playing=true;speak();};
+                  document.getElementById('stop').onclick=function(){playing=false;clearTimeout(timer);speechSynthesis.cancel();};
+                  document.getElementById('next').onclick=function(){clearTimeout(timer);speechSynthesis.cancel();i++;playing=true;speak();};
+                })();
+                </script>
+            </div>
+        </t>
+    </template>
 </odoo>

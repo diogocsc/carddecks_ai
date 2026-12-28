@@ -319,3 +319,19 @@ class AiController(http.Controller):
                     cr.commit()
 
         threading.Thread(target=worker, daemon=True).start()
+
+
+    @http.route('/deck/<int:deck_id>/audio', type='http', auth='public',
+                website=True)
+    def deck_audio(self, deck_id, **kwargs):
+        env = request.env
+        deck = env['carddecks.deck'].sudo().browse(deck_id)
+        if not deck.exists():
+            return request.not_found()
+        cards = env['carddecks.card'].sudo().search(
+            [('deck', '=', deck.id)])
+        lang = 'en-US' if (env.context.get('lang') or '').startswith('en') \
+            else 'pt-PT'
+        return request.render('carddecks_ai.audio_playlist_page', {
+            'deck': deck, 'cards': cards, 'lang': lang,
+            'pause': deck.audio_pause_seconds or 60})
