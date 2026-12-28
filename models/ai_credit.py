@@ -27,7 +27,16 @@ class AiCreditAccount(models.Model):
         if amount <= 0:
             return
         if self.balance < amount:
-            raise UserError('Insufficient AI credits.')
+            lang = self.env.context.get('lang') or ''
+            if lang.startswith('en'):
+                raise UserError(
+                    'Not enough AI credits (balance %d, needed %d). '
+                    'Buy more credits or wait for next month allowance.'
+                    % (self.balance, amount))
+            raise UserError(
+                'Créditos de IA insuficientes (saldo %d, precisas de %d). '
+                'Compra mais créditos ou espera pela reposição mensal.'
+                % (self.balance, amount))
         self.balance -= amount
         self.env['carddecks.ai.credit.move'].sudo().create({
             'account_id': self.id, 'amount': -amount, 'reason': reason,

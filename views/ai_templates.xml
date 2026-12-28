@@ -4,7 +4,7 @@
         <t t-call="website.layout">
             <div class="container my-5" style="max-width:640px">
                 <h1>Gerar baralho com IA</h1>
-                <p>Saldo: <strong t-esc="balance"/> créditos</p>
+                <p>Saldo: <strong t-esc="balance"/> créditos · <a href="/ai/credits">Comprar mais</a></p>
                 <p t-if="cf" class="text-muted">Cloudflare hoje (estimativa): <t t-esc="cf['images_today']"/> imagens, ~<t t-esc="cf['neurons_used_est']"/>/10000 neurons, restam ~<t t-esc="cf['images_left_est']"/> imagens (reset 00:00 UTC)</p>
                 <div t-if="error" class="alert alert-danger" t-esc="error"/>
                 <form method="post" action="/ai/generate/deck">
@@ -46,6 +46,26 @@
                     <button type="submit" class="btn btn-primary">Gerar baralho</button>
                     <p class="text-muted mt-2">O baralho nasce privado, em rascunho, para reveres antes de publicar.</p>
                 </form>
+            </div>
+        </t>
+    </template>
+
+    <template id="credits_page" name="AI Credits">
+        <t t-call="website.layout">
+            <div class="container my-5" style="max-width:640px">
+                <h1>Créditos de IA</h1>
+                <p>Saldo: <strong t-esc="balance"/> créditos</p>
+                <p>O premium inclui 1000 créditos/mês, repostos no início de cada mês.</p>
+                <div class="row g-3">
+                    <div class="col-md-6"><div class="card p-3">
+                        <h2 class="h5">500 créditos</h2><p>4,99 €</p>
+                        <button class="btn btn-primary" disabled="disabled">Comprar (em breve)</button>
+                    </div></div>
+                    <div class="col-md-6"><div class="card p-3">
+                        <h2 class="h5">1500 créditos</h2><p>11,99 €</p>
+                        <button class="btn btn-primary" disabled="disabled">Comprar (em breve)</button>
+                    </div></div>
+                </div>
             </div>
         </t>
     </template>

@@ -228,3 +228,11 @@ class AiController(http.Controller):
             return request.redirect(
                 '/my/deck/%d/edit?ai_error=%s' % (deck.id, quote(error[:300])))
         return request.redirect('/my/deck/%d/edit' % deck.id)
+
+
+    @http.route('/ai/credits', type='http', auth='user', website=True)
+    def credits_page(self, **kwargs):
+        account = request.env['carddecks.ai.credit.account'].get_or_create(
+            request.env.user)
+        return request.render('carddecks_ai.credits_page',
+                              {'balance': account.balance})
