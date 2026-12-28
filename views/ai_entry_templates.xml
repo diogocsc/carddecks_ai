@@ -20,6 +20,7 @@
     <template id="edit_deck_ai_more_cards" inherit_id="carddecks_game_premium.deck_edit_page" name="Edit Deck AI more cards">
         <xpath expr="//div[hasclass('deck-form-actions')]" position="after">
             <div t-if="mode == 'edit' and deck" class="mt-4 border rounded p-3">
+                <img t-if="deck.url" t-att-src="deck.url" style="width:120px;height:120px;object-fit:cover;border-radius:8px" class="mb-2" loading="lazy"/>
                 <div t-if="request.params.get('ai_error')" class="alert alert-warning">
                     <span t-esc="request.params.get('ai_error')"/>
                     <a href="/ai/credits" class="alert-link ms-2">Comprar créditos</a>
@@ -69,6 +70,7 @@
 
     <template id="edit_deck_ai_card_image" inherit_id="carddecks_game_premium.deck_edit_page" name="Edit Deck AI card image">
         <xpath expr="//div[hasclass('deck-card-actions')]" position="inside">
+            <img t-if="card.url" t-att-src="card.url" style="width:56px;height:56px;object-fit:cover;border-radius:6px" loading="lazy"/>
             <form t-attf-action="/ai/generate/card-image/#{deck.id}/#{card.id}" method="post">
                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                 <button type="submit" class="btn btn-outline-primary btn-sm" title="Gerar imagem com IA — 10 créditos">
