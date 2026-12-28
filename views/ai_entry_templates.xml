@@ -53,6 +53,12 @@
                         <i class="fa fa-picture-o me-1"></i>Gerar capa com IA — 15 créditos
                     </button>
                 </form>
+                <form t-attf-action="/ai/generate/all-images/#{deck.id}" method="post" class="mt-2">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="fa fa-picture-o me-1"></i>Gerar imagens para todas as cartas + capa (10 créditos/carta + 15)
+                    </button>
+                </form>
             </div>
         </xpath>
     </template>
