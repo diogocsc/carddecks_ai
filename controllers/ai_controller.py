@@ -1,7 +1,8 @@
 import json
 import logging
+import threading
 
-from odoo import http
+from odoo import api, http
 from odoo.http import request
 
 _logger = logging.getLogger(__name__)
@@ -115,7 +116,7 @@ class AiController(http.Controller):
 
 
     def _generate_image_for(self, deck, kind, credits, prompt, apply):
-        env = request.env
+        env = getattr(self, '_env', None) or request.env
         account = env['carddecks.ai.credit.account'].get_or_create(env.user)
         generation = env['carddecks.ai.generation'].sudo().create({
             'user_id': env.user.id, 'kind': kind, 'credits': credits,
@@ -126,6 +127,8 @@ class AiController(http.Controller):
             apply(image_b64)
             generation.write({'state': 'done',
                               'provider': env['carddecks.ai.provider'].image_provider()})
+            if getattr(self, '_env', None):
+                env.cr.commit()
         except Exception as e:
             _logger.exception('AI image generation failed')
             try:
@@ -188,7 +191,7 @@ class AiController(http.Controller):
                 'illustrating this conversation card: %s' % card.cardText)
 
     def _generate_all_images(self, deck):
-        env = request.env
+        env = getattr(self, '_env', None) or request.env
         cards = env['carddecks.card'].sudo().search([('deck', '=', deck.id)])
         cover_prompt = (
             'Warm flat editorial illustration, square deck cover, absolutely '
@@ -218,8 +221,12 @@ class AiController(http.Controller):
         deck = env['carddecks.deck'].sudo().browse(deck_id)
         if not deck.exists() or deck.creator_user_id.id != env.user.id:
             return request.redirect('/my/decks')
-        self._generate_all_images(deck)
-        return self._edit_redirect(deck)
+        self._run_background(deck.id, request.env.user.id,
+                             lambda ctrl, d: ctrl._generate_all_images(d))
+        from urllib.parse import quote
+        return request.redirect('/my/deck/%d/edit?ai_error=%s' % (
+            deck.id, quote('A gerar imagens em segundo plano. '
+                           'Atualiza a página daqui a uns minutos.')))
 
 
     def _edit_redirect(self, deck):
@@ -290,3 +297,25 @@ class AiController(http.Controller):
             request.env.user)
         return request.render('carddecks_ai.credits_page', {
             'balance': account.balance, 'message': message})
+
+
+    def _run_background(self, deck_id, user_id, job):
+        """Run bulk image generation in a thread with its own cursor."""
+        db_name = request.env.cr.dbname
+        registry = request.env.registry
+
+        def worker():
+            with registry.cursor() as cr:
+                env = api.Environment(cr, user_id, {})
+                deck = env['carddecks.deck'].sudo().browse(deck_id)
+                ctrl = type(self)()
+                ctrl._env = env
+                try:
+                    job(ctrl, deck)
+                except Exception:
+                    _logger.exception('Background AI images failed')
+                    cr.rollback()
+                else:
+                    cr.commit()
+
+        threading.Thread(target=worker, daemon=True).start()
