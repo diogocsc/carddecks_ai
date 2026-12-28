@@ -48,6 +48,10 @@ class AiProvider(models.AbstractModel):
         resp = requests.post(
             'https://api.cursor.com/v1/agents', headers=headers, timeout=30,
             json={'prompt': {'text': prompt}, 'model': {'id': model}})
+        if resp.status_code == 429:
+            raise UserError(
+                'Daily image limit reached. Please try again tomorrow '
+                '(resets at 00:00 UTC). Your credits were refunded.')
         resp.raise_for_status()
         data = resp.json()
         agent = data.get('agent') or {}

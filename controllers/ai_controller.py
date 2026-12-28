@@ -132,6 +132,7 @@ class AiController(http.Controller):
             except Exception:
                 pass
             generation.write({'state': 'failed', 'error': str(e)})
+            self._last_error = str(e)
 
     @http.route('/ai/generate/cover/<int:deck_id>', type='http', auth='user',
                 website=True, methods=['POST'], csrf=True)
@@ -152,7 +153,7 @@ class AiController(http.Controller):
             else:
                 deck.write({'image': img})
         self._generate_image_for(deck, 'cover', 15, prompt, apply)
-        return request.redirect('/my/deck/%d/edit' % deck.id)
+        return self._edit_redirect(deck)
 
     @http.route('/ai/generate/card-image/<int:deck_id>/<int:card_id>',
                 type='http', auth='user', website=True, methods=['POST'],
@@ -176,7 +177,7 @@ class AiController(http.Controller):
                 vals['url'] = url
             card.write(vals)
         self._generate_image_for(deck, 'card_image', 10, prompt, apply)
-        return request.redirect('/my/deck/%d/edit' % deck.id)
+        return self._edit_redirect(deck)
 
 
     def _card_image_prompt(self, card):
@@ -217,4 +218,13 @@ class AiController(http.Controller):
         if not deck.exists() or deck.creator_user_id.id != env.user.id:
             return request.redirect('/my/decks')
         self._generate_all_images(deck)
+        return self._edit_redirect(deck)
+
+
+    def _edit_redirect(self, deck):
+        error = getattr(self, '_last_error', '')
+        if error:
+            from urllib.parse import quote
+            return request.redirect(
+                '/my/deck/%d/edit?ai_error=%s' % (deck.id, quote(error[:300])))
         return request.redirect('/my/deck/%d/edit' % deck.id)

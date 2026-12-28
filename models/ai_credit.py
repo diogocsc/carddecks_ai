@@ -8,7 +8,7 @@ class AiCreditAccount(models.Model):
 
     user_id = fields.Many2one('res.users', required=True, index=True)
     balance = fields.Integer(default=0)
-    monthly_allowance = fields.Integer(default=300)
+    monthly_allowance = fields.Integer(default=1000)
     last_allowance_date = fields.Date()
 
     _sql_constraints = [
@@ -43,6 +43,24 @@ class AiCreditAccount(models.Model):
         })
 
 
+    @api.model
+    def _cron_monthly_allowance(self):
+        """Top premium users up to their monthly allowance (no rollover)."""
+        today = fields.Date.context_today(self)
+        for account in self.sudo().search([]):
+            last = account.last_allowance_date
+            if last and (last.year, last.month) == (today.year, today.month):
+                continue
+            plan = self.env['user.subscription'].sudo().get_effective_plan_type(
+                account.user_id.id)
+            if plan != 'premium':
+                continue
+            if account.balance < account.monthly_allowance:
+                account.credit(account.monthly_allowance - account.balance,
+                               'Monthly premium allowance')
+            account.last_allowance_date = today
+
+
 class AiCreditMove(models.Model):
     _name = 'carddecks.ai.credit.move'
     _description = 'AI credit movement'
@@ -51,3 +69,4 @@ class AiCreditMove(models.Model):
     account_id = fields.Many2one('carddecks.ai.credit.account', required=True, index=True)
     amount = fields.Integer(required=True)
     reason = fields.Char()
+
