@@ -87,4 +87,12 @@
             </a>
         </xpath>
     </template>
+
+    <template id="deck_card_audio_button" inherit_id="subscription_plans.deck_card" name="Deck card audio button">
+        <xpath expr="//a[contains(@t-attf-href,'/play')]" position="after">
+            <a t-attf-href="/deck/#{deck.id}/audio" class="btn btn-outline-primary ms-1" title="Ouvir em playlist">
+                <i class="fa fa-headphones"></i>
+            </a>
+        </xpath>
+    </template>
 </odoo>
