@@ -16,4 +16,38 @@
             </p>
         </xpath>
     </template>
+
+    <template id="edit_deck_ai_more_cards" inherit_id="carddecks_game_premium.deck_edit_page" name="Edit Deck AI more cards">
+        <xpath expr="//div[hasclass('deck-form-actions')]" position="after">
+            <div t-if="mode == 'edit' and deck" class="mt-4 border rounded p-3">
+                <h2 class="h6"><i class="fa fa-magic me-1"></i><t t-if="not (request.context.get('lang') or '').startswith('en')">Gerar mais cartas com IA</t><t t-else="">Generate more cards with AI</t></h2>
+                <form t-attf-action="/ai/generate/cards/#{deck.id}" method="post" class="row g-2 align-items-end">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <div class="col-auto">
+                        <select name="count" class="form-select form-select-sm">
+                            <option value="12">12 — 10 créditos</option>
+                            <option value="24">24 — 20 créditos</option>
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <select name="tone" class="form-select form-select-sm">
+                            <option value="icebreaker">Quebra-gelo</option>
+                            <option value="deep">Profunda</option>
+                            <option value="fun">Divertida</option>
+                            <option value="mixed" selected="selected">Mista</option>
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <select name="lang" class="form-select form-select-sm">
+                            <option value="pt">Português</option>
+                            <option value="en">English</option>
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-primary btn-sm">Gerar</button>
+                    </div>
+                </form>
+            </div>
+        </xpath>
+    </template>
 </odoo>

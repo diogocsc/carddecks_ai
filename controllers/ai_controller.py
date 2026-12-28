@@ -62,3 +62,46 @@ class AiController(http.Controller):
                     pass
             generation.write({'state': 'failed', 'error': str(e)})
             return request.redirect('/ai/generate?error=' + str(e)[:200])
+
+
+    @http.route('/ai/generate/cards/<int:deck_id>', type='http', auth='user',
+                website=True, methods=['POST'], csrf=True)
+    def generate_more_cards(self, deck_id, count='12', tone='mixed', lang='pt', **kwargs):
+        env = request.env
+        deck = env['carddecks.deck'].sudo().browse(deck_id)
+        if not deck.exists() or deck.creator_user_id.id != env.user.id:
+            return request.redirect('/my/decks')
+        count = int(count) if str(count).isdigit() else 12
+        credits = CREDITS_PER_DECK.get(count, 10)
+        account = env['carddecks.ai.credit.account'].get_or_create(env.user)
+        generation = env['carddecks.ai.generation'].sudo().create({
+            'user_id': env.user.id, 'kind': 'cards', 'credits': credits,
+            'prompt': deck.name, 'state': 'running', 'deck_id': deck.id,
+        })
+        try:
+            account.debit(credits, 'More cards: %s' % deck.name[:80])
+            existing = env['carddecks.card'].sudo().search(
+                [('deck', '=', deck.id)], limit=20).mapped('cardText')
+            prompt = (
+                'Add %d NEW conversation cards to the deck "%s" (%s). Tone: %s. '
+                'Language: %s. Do not repeat these existing cards: %s. '
+                'Reply ONLY with JSON: {"cards": ["...", "..."]}. '
+                'Each card is one question or prompt, warm and open-ended, no numbering.'
+                % (count, deck.name, deck.description or '', tone,
+                   'Portuguese (pt-PT)' if lang == 'pt' else 'English',
+                   ' | '.join(existing)))
+            text = env['carddecks.ai.provider'].generate_text(prompt)
+            data = json.loads(text[text.index('{'):text.rindex('}') + 1])
+            Card = env['carddecks.card'].sudo()
+            for card_text in data.get('cards', [])[:count]:
+                Card.create({'deck': deck.id, 'cardText': card_text})
+            generation.write({'state': 'done',
+                              'provider': env['carddecks.ai.provider'].text_provider()})
+        except Exception as e:
+            _logger.exception('AI more-cards generation failed')
+            try:
+                account.credit(credits, 'Refund failed generation')
+            except Exception:
+                pass
+            generation.write({'state': 'failed', 'error': str(e)})
+        return request.redirect('/my/deck/%d/edit' % deck.id)
