@@ -14,4 +14,21 @@
         <field name="res_model">carddecks.ai.generation</field>
         <field name="view_mode">tree,form</field>
     </record>
+
+    <record id="view_ai_credit_account_tree" model="ir.ui.view">
+        <field name="name">carddecks.ai.credit.account.tree</field>
+        <field name="model">carddecks.ai.credit.account</field>
+        <field name="arch" type="xml">
+            <tree><field name="user_id"/><field name="balance"/>
+            <field name="monthly_allowance"/><field name="last_allowance_date"/></tree>
+        </field>
+    </record>
+    <record id="action_ai_credit_account" model="ir.actions.act_window">
+        <field name="name">AI Credit Accounts</field>
+        <field name="res_model">carddecks.ai.credit.account</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <menuitem id="menu_carddecks_ai_root" name="Card Decks AI" sequence="90"/>
+    <menuitem id="menu_ai_generation" name="AI Generations" parent="menu_carddecks_ai_root" action="action_ai_generation"/>
+    <menuitem id="menu_ai_credit_account" name="AI Credit Accounts" parent="menu_carddecks_ai_root" action="action_ai_credit_account"/>
 </odoo>
