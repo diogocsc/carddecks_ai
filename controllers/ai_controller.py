@@ -480,6 +480,10 @@ class AiController(http.Controller):
                 ).get_stripe_config()
                 stripe.api_key = config['secret_key']
                 session = stripe.checkout.Session.retrieve(session_id)
+                # Stripe objects are not dicts and have no .get();
+                # normalize so the validation below can use .get().
+                if hasattr(session, 'to_dict'):
+                    session = session.to_dict()
             except Exception:
                 _logger.exception('Stripe credits success: retrieve failed')
                 session = None
