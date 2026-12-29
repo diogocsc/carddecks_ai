@@ -11,6 +11,28 @@ CREDITS_PER_DECK = {12: 10, 24: 20, 36: 28, 48: 35}
 CREDIT_PACKS = {'500': (500, 499), '1500': (1500, 1199)}  # credits, cents EUR
 
 
+def public_base_url(scheme, host, forwarded_proto=''):
+    """Base URL Stripe should send the buyer back to.
+
+    Behind nginx Odoo sees the request as plain http (TLS is terminated
+    at the proxy and X-Forwarded-Proto is not trusted/applied), so
+    ``request.httprequest.host_url`` yields ``http://staging...``.
+    Stripe then returns the buyer to an http URL that the public
+    (https-only) vhost does not serve -- browser "page not found" --
+    and the session cookie does not follow. Force https for any
+    non-local host; keep the request scheme for local development.
+    """
+    host = (host or '').strip()
+    hostname = host.split(':')[0].lower()
+    if hostname in ('localhost', '127.0.0.1', '::1'):
+        proto = (forwarded_proto or scheme or 'http').split(',')[0].strip()
+        if proto not in ('http', 'https'):
+            proto = 'http'
+    else:
+        proto = 'https'
+    return '%s://%s' % (proto, host)
+
+
 class AiController(http.Controller):
 
     @http.route('/ai/generate', type='http', auth='user', website=True)
@@ -281,7 +303,9 @@ class AiController(http.Controller):
         credits, cents = CREDIT_PACKS[pack]
         config = request.env['stripe.payment'].sudo().get_stripe_config()
         stripe.api_key = config['secret_key']
-        base = request.httprequest.host_url.rstrip('/')
+        base = public_base_url(
+            request.httprequest.scheme, request.httprequest.host,
+            request.httprequest.headers.get('X-Forwarded-Proto', ''))
         session = stripe.checkout.Session.create(
             mode='payment',
             line_items=[{
@@ -302,29 +326,86 @@ class AiController(http.Controller):
     @http.route('/ai/credits/success', type='http', auth='user', website=True)
     def credits_success(self, session_id='', **kwargs):
         import stripe
+        # Language of the selected website (Odoo strips the /en/ prefix
+        # from the path before routing, so the path cannot be used).
+        is_en = ((getattr(request, 'lang', None)
+                  or request.env.context.get('lang')
+                  or request.httprequest.cookies.get('frontend_lang')
+                  or '').startswith('en'))
         message = ''
         if session_id:
-            config = request.env['stripe.payment'].sudo().get_stripe_config()
-            stripe.api_key = config['secret_key']
-            session = stripe.checkout.Session.retrieve(session_id)
-            meta = session.get('metadata') or {}
-            if (session.get('payment_status') == 'paid'
-                    and str(meta.get('user_id')) == str(request.env.user.id)):
-                credits = int(meta.get('credits') or 0)
-                Move = request.env['carddecks.ai.credit.move'].sudo()
-                reason = 'Stripe pack %s' % session_id
-                if credits and not Move.search_count([('reason', '=', reason)]):
-                    account = request.env[
-                        'carddecks.ai.credit.account'].get_or_create(
-                            request.env.user)
-                    account.credit(credits, reason)
-                    is_en = ((getattr(request, 'lang', None) or request.httprequest.cookies.get('frontend_lang') or '').startswith('en'))
-                message = ('+%d credits added. Thank you!' % credits) if is_en else ('+%d créditos adicionados. Obrigado!' % credits)
+            try:
+                config = request.env['stripe.payment'].sudo(
+                ).get_stripe_config()
+                stripe.api_key = config['secret_key']
+                session = stripe.checkout.Session.retrieve(session_id)
+            except Exception:
+                _logger.exception('Stripe credits success: retrieve failed')
+                session = None
+                message = (
+                    'Could not confirm the payment yet. '
+                    'Reopen this page in a moment.'
+                    if is_en else
+                    'Ainda não foi possível confirmar o pagamento. '
+                    'Reabre esta página daqui a pouco.')
+            if session is not None:
+                meta = session.get('metadata') or {}
+                try:
+                    credits = int(meta.get('credits') or 0)
+                except (TypeError, ValueError):
+                    credits = 0
+                pack = CREDIT_PACKS.get(str(credits))
+                valid = (
+                    session.get('payment_status') == 'paid'
+                    and str(meta.get('user_id')) == str(request.env.user.id)
+                    and pack is not None and pack[0] == credits
+                    and session.get('amount_total') == pack[1]
+                    and (session.get('currency') or 'eur') == 'eur')
+                if valid:
+                    # Idempotent crediting: reopening this URL (e.g. the
+                    # https version of a return URL Stripe sent as http)
+                    # must credit once, never twice. The advisory lock
+                    # also covers two concurrent opens.
+                    reason = 'Stripe pack %s' % session_id
+                    request.env.cr.execute(
+                        'SELECT pg_advisory_xact_lock(hashtext(%s))',
+                        (reason,))
+                    Move = request.env['carddecks.ai.credit.move'].sudo()
+                    if Move.search_count([('reason', '=', reason)]):
+                        message = (
+                            '+%d credits already added. Thank you!' % credits
+                            if is_en else
+                            '+%d créditos já adicionados. Obrigado!' % credits)
+                    else:
+                        account = request.env[
+                            'carddecks.ai.credit.account'].get_or_create(
+                                request.env.user)
+                        account.credit(credits, reason)
+                        message = (
+                            '+%d credits added. Thank you!' % credits
+                            if is_en else
+                            '+%d créditos adicionados. Obrigado!' % credits)
+                elif session.get('payment_status') != 'paid':
+                    message = (
+                        'Payment not completed yet; no credits added.'
+                        if is_en else
+                        'Pagamento ainda não concluído; '
+                        'nenhum crédito adicionado.')
+                else:
+                    _logger.warning(
+                        'Stripe credits success: session %s did not '
+                        'validate for user %s', session_id,
+                        request.env.user.id)
+                    message = (
+                        'Could not validate this payment. '
+                        'Contact us if you were charged.'
+                        if is_en else
+                        'Não foi possível validar este pagamento. '
+                        'Contacta-nos se foste cobrado.')
         account = request.env['carddecks.ai.credit.account'].get_or_create(
             request.env.user)
         return request.render('carddecks_ai.credits_page', {
             'balance': account.balance, 'message': message})
-
 
     def _run_background(self, deck_id, user_id, job):
         """Run bulk image generation in a thread with its own cursor."""
