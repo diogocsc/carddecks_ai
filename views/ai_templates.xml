@@ -52,20 +52,44 @@
 
     <template id="credits_page" name="AI Credits">
         <t t-call="website.layout">
+            <t t-set="is_en" t-value="((request.env.user.lang if not request.env.user._is_public() else '') or request.context.get('lang') or request.env.context.get('lang') or '').startswith('en')"/>
             <div class="container my-5" style="max-width:640px">
-                <h1>Créditos de IA</h1>
-                <p>Saldo: <strong t-esc="balance"/> créditos</p>
+                <h1><t t-if="is_en">AI credits</t><t t-else="">Créditos de IA</t></h1>
+                <p>
+                    <t t-if="is_en">Balance:</t><t t-else="">Saldo:</t>
+                    <strong t-esc="'%s %s' % (balance, 'credits' if is_en else 'créditos')"/>
+                </p>
                 <div t-if="message" class="alert alert-success" t-esc="message"/>
-                <p>O premium inclui 1000 créditos/mês, repostos no início de cada mês.</p>
+                <p class="text-muted">
+                    <t t-if="is_en">Premium includes 1,000 credits/month, topped up at the start of each month. Credits also buy decks in the marketplace and can be exchanged for premium below.</t>
+                    <t t-else="">O premium inclui 1000 créditos/mês, repostos no início de cada mês. Os créditos também compram baralhos no marketplace e podem ser trocados por premium abaixo.</t>
+                </p>
+                <!-- Compact pack rows (marketplace exchange box hooks after this row) -->
                 <div class="row g-3">
-                    <div class="col-md-6"><div class="card p-3">
-                        <h2 class="h5">500 créditos</h2><p>4,99 €</p>
-                        <form method="post" action="/ai/credits/buy/500"><input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/><button class="btn btn-primary">Comprar</button></form>
-                    </div></div>
-                    <div class="col-md-6"><div class="card p-3">
-                        <h2 class="h5">1500 créditos</h2><p>11,99 €</p>
-                        <form method="post" action="/ai/credits/buy/1500"><input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/><button class="btn btn-primary">Comprar</button></form>
-                    </div></div>
+                    <div class="col-12">
+                        <div class="card px-3 py-2 d-flex flex-row justify-content-between align-items-center">
+                            <div>
+                                <strong>500 <t t-if="is_en">credits</t><t t-else="">créditos</t></strong>
+                                <span class="text-muted ms-2">4,99 €</span>
+                            </div>
+                            <form method="post" action="/ai/credits/buy/500" class="mb-0">
+                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                <button class="btn btn-primary btn-sm"><t t-if="is_en">Buy</t><t t-else="">Comprar</t></button>
+                            </form>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <div class="card px-3 py-2 d-flex flex-row justify-content-between align-items-center">
+                            <div>
+                                <strong>1500 <t t-if="is_en">credits</t><t t-else="">créditos</t></strong>
+                                <span class="text-muted ms-2">11,99 €</span>
+                            </div>
+                            <form method="post" action="/ai/credits/buy/1500" class="mb-0">
+                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                                <button class="btn btn-primary btn-sm"><t t-if="is_en">Buy</t><t t-else="">Comprar</t></button>
+                            </form>
+                        </div>
+                    </div>
                 </div>
             </div>
         </t>

@@ -19,3 +19,7 @@ migration and can be re-run from Card Decks AI > AI Generations >
 "Passagem de Ano" and "Descobre o teu Propósito" (matched by name).
 Limitation: a deck-generation log entry marks all cards currently in that
 deck; extra-cards generations mark nothing (log does not say which cards).
+Re-run: Card Decks AI > "Backfill AI flags" menu (admin only; the list
+header button only appears with a record selected, which is standard
+Odoo list behaviour). Deck page notes (deck/cover/cards created with AI)
+show whenever the flags are set, including fully-AI decks.
