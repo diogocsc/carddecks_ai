@@ -4,7 +4,7 @@
         <t t-call="website.layout">
             <div class="container my-5" style="max-width:640px">
                 <h1>Gerar baralho com IA</h1>
-                <p>Saldo: <strong t-esc="balance"/> créditos · <a href="/ai/credits">Comprar mais</a></p>
+                <p>Saldo: <strong t-esc="'%s créditos' % balance"/> · <a href="/ai/credits">Comprar mais</a></p>
                 <p t-if="cf" class="text-muted">Cloudflare hoje (estimativa): <t t-esc="cf['images_today']"/> imagens, ~<t t-esc="cf['neurons_used_est']"/>/10000 neurons, restam ~<t t-esc="cf['images_left_est']"/> imagens (reset 00:00 UTC)</p>
                 <div t-if="error" class="alert alert-danger" t-esc="error"/>
                 <form method="post" action="/ai/generate/deck">
@@ -65,9 +65,9 @@
                     <t t-else="">O premium inclui 1000 créditos/mês, repostos no início de cada mês. Os créditos também compram baralhos no marketplace e podem ser trocados por premium abaixo.</t>
                 </p>
                 <!-- Compact pack rows (marketplace exchange box hooks after this row) -->
-                <div class="row g-3">
+                <div class="row g-3 align-items-start">
                     <div class="col-12">
-                        <div class="card px-3 py-2 d-flex flex-row justify-content-between align-items-center">
+                        <div class="card px-3 py-2 d-flex flex-row justify-content-between align-items-center" style="height:auto;min-height:0">
                             <div>
                                 <strong>500 <t t-if="is_en">credits</t><t t-else="">créditos</t></strong>
                                 <span class="text-muted ms-2">4,99 €</span>
@@ -79,7 +79,7 @@
                         </div>
                     </div>
                     <div class="col-12">
-                        <div class="card px-3 py-2 d-flex flex-row justify-content-between align-items-center">
+                        <div class="card px-3 py-2 d-flex flex-row justify-content-between align-items-center" style="height:auto;min-height:0">
                             <div>
                                 <strong>1500 <t t-if="is_en">credits</t><t t-else="">créditos</t></strong>
                                 <span class="text-muted ms-2">11,99 €</span>
