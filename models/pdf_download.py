@@ -15,10 +15,10 @@ class PdfDownload(models.Model):
 
     user_id = fields.Many2one(
         'res.users', string='User', required=True, index=True,
-        ondelete='set null')
+        ondelete='cascade')
     deck_id = fields.Many2one(
         'carddecks.deck', string='Deck', required=True, index=True,
-        ondelete='set null')
+        ondelete='cascade')
     deck_name = fields.Char(string='Deck name')
     lang = fields.Char(string='Language')
     with_crop_marks = fields.Boolean(string='Crop marks')
