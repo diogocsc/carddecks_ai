@@ -361,6 +361,55 @@ class AiController(http.Controller):
                 website=False)
     def credits_success(self, checkout_session_id='', session_id='',
                         **kwargs):
+        """Stripe return page: must NEVER 500.
+
+        The buyer lands here straight from Stripe; a bare 500 looks
+        like a lost payment. Any unexpected error is logged with its
+        traceback and answered with a friendly page telling the buyer
+        to reopen the URL (crediting is idempotent, so reopening is
+        always safe).
+        """
+        try:
+            return self._credits_success(
+                checkout_session_id=checkout_session_id,
+                session_id=session_id, **kwargs)
+        except Exception:
+            _logger.exception('Stripe credits success: unexpected error')
+            try:
+                request.env.cr.rollback()
+            except Exception:
+                pass
+            try:
+                is_en = ((request.httprequest.cookies.get('frontend_lang')
+                          or request.httprequest.headers.get(
+                              'Accept-Language') or '').startswith('en'))
+            except Exception:
+                is_en = False
+            message = (
+                'Something went wrong confirming your payment. '
+                'Reopen this page in a moment; if you were charged, '
+                'your credits will be added.' if is_en else
+                'Algo correu mal a confirmar o pagamento. Reabre esta '
+                'página daqui a pouco; se foste cobrado, os créditos '
+                'serão adicionados.')
+            html = (
+                '<!DOCTYPE html><html lang="%s"><head>'
+                '<meta charset="utf-8"><title>%s</title></head>'
+                '<body style="font-family:sans-serif;background:#FAF2E4;'
+                'color:#075F63;text-align:center;padding:3rem 1rem">'
+                '<h1>%s</h1><p>%s</p>'
+                '<p><a href="/ai/credits">%s</a></p></body></html>'
+                % ('en' if is_en else 'pt',
+                   'AI credits' if is_en else 'Créditos de IA',
+                   'AI credits' if is_en else 'Créditos de IA',
+                   message,
+                   'See my credits' if is_en else 'Ver os meus créditos'))
+            return http.Response(
+                html, content_type='text/html; charset=utf-8',
+                headers={'Cache-Control': 'no-store'})
+
+    def _credits_success(self, checkout_session_id='', session_id='',
+                         **kwargs):
         """Stripe return page: direct 200, never a redirect.
 
         Deliberately auth='public' + website=False. With auth='user' +
@@ -398,8 +447,8 @@ class AiController(http.Controller):
         candidates = [
             checkout_session_id, session_id,
             kwargs.get('checkout_session_id'), kwargs.get('session_id'),
-            (request.params or {}).get('checkout_session_id'),
-            (request.params or {}).get('session_id'),
+            (getattr(request, 'params', None) or {}).get('checkout_session_id'),
+            (getattr(request, 'params', None) or {}).get('session_id'),
             request.httprequest.args.get('checkout_session_id'),
             request.httprequest.args.get('session_id'),
             request.httprequest.form.get('checkout_session_id'),
@@ -417,7 +466,7 @@ class AiController(http.Controller):
                 'path=%s query_keys=%s kwargs_keys=%s params_keys=%s',
                 request.httprequest.path,
                 sorted(query.keys()), sorted(kwargs.keys()),
-                sorted((request.params or {}).keys()))
+                sorted((getattr(request, 'params', None) or {}).keys()))
         is_en = ((request.httprequest.cookies.get('frontend_lang')
                   or request.httprequest.headers.get('Accept-Language')
                   or '').startswith('en'))
@@ -460,26 +509,36 @@ class AiController(http.Controller):
                     # credit once, never twice. The advisory lock
                     # also covers two concurrent opens.
                     reason = 'Stripe pack %s' % session_id
-                    request.env.cr.execute(
-                        'SELECT pg_advisory_xact_lock(hashtext(%s))',
-                        (reason,))
-                    Move = request.env['carddecks.ai.credit.move'].sudo()
-                    account = request.env[
-                        'carddecks.ai.credit.account'].get_or_create(payer)
-                    if Move.search_count([('reason', '=', reason)]):
-                        message = (
-                            '+%d credits already added. Thank you!' % credits
-                            if is_en else
-                            '+%d créditos já adicionados. Obrigado!' % credits)
-                    else:
-                        account.credit(credits, reason)
-                        message = (
-                            '+%d credits added. Thank you!' % credits
-                            if is_en else
-                            '+%d créditos adicionados. Obrigado!' % credits)
-                    # Only show the balance to the payer's own session.
-                    if request.env.user.id == payer.id:
-                        balance = account.balance
+                    # Explicit sudo everywhere: this route is public,
+                    # so the env user may be the public user with no
+                    # ACL on credit accounts/moves. Savepoint so a
+                    # failure mid-credit rolls back cleanly instead
+                    # of leaving a half-written balance/move pair.
+                    with request.env.cr.savepoint():
+                        request.env.cr.execute(
+                            'SELECT pg_advisory_xact_lock(hashtext(%s))',
+                            (reason,))
+                        Move = request.env[
+                            'carddecks.ai.credit.move'].sudo()
+                        account = request.env[
+                            'carddecks.ai.credit.account'].sudo(
+                            ).get_or_create(payer)
+                        if Move.search_count([('reason', '=', reason)]):
+                            message = (
+                                '+%d credits already added. Thank you!'
+                                % credits if is_en else
+                                '+%d créditos já adicionados. Obrigado!'
+                                % credits)
+                        else:
+                            account.sudo().credit(credits, reason)
+                            message = (
+                                '+%d credits added. Thank you!' % credits
+                                if is_en else
+                                '+%d créditos adicionados. Obrigado!'
+                                % credits)
+                        # Only show the balance to the payer's session.
+                        if request.env.user.id == payer.id:
+                            balance = account.sudo().balance
                 elif session.get('payment_status') != 'paid':
                     # Never credit before 'paid'. A completed session
                     # that is still unpaid means a delayed method
