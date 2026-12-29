@@ -636,8 +636,13 @@ class AiController(http.Controller):
             return request.redirect('/decks')
         cards = env['carddecks.card'].sudo().search(
             [('deck', '=', deck.id)])
-        lang = 'en-US' if (getattr(request, 'lang', None) or env.context.get('lang') or '').startswith('en') \
-            else 'pt-PT'
+        # request.lang is a res.lang record, not a string: use .code.
+        _lang = getattr(request, 'lang', None)
+        _code = getattr(_lang, 'code', None) \
+            or (_lang if isinstance(_lang, str) else None) \
+            or env.context.get('lang') or ''
+        lang = 'en-US' if isinstance(_code, str) \
+            and _code.startswith('en') else 'pt-PT'
         return request.render('carddecks_ai.audio_playlist_page', {
             'deck': deck, 'cards': cards, 'lang': lang,
             'pause': deck.audio_pause_seconds or 60})
