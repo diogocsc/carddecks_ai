@@ -86,6 +86,9 @@ class CardDeckDeckPdfAccess(models.Model):
             return 'premium'
         return 'allowed'
 
+    def pdf_download_alt(self, lang=None):
+        return 'Download PDF' if (lang or '').startswith('en') else 'Descarregar PDF'
+
     def pdf_download_title(self, state, lang=None):
         en = (lang or '').startswith('en')
         if state == 'for_sale':
