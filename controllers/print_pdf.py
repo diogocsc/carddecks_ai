@@ -5,7 +5,10 @@ Layout (what POD printers such as Doxzoo/QPMN ask for):
 - Poker card 63x88 mm + 3 mm bleed on every side -> page 69x94 mm.
 - Two pages per card, alternating: page 1 = front of card 1,
   page 2 = back of card 1, page 3 = front of card 2, ...
-- Last page: simple tuck-box net (front/back/sides/flaps) with fold lines.
+- Last page: tuck-box dieline - side/front/side/back panels plus a
+  side glue flap, dust flaps on both side panels (top and bottom), a
+  top lid with tuck flap and a bottom panel with glue flap. Solid
+  line = cut, dashed line = fold; legend/dimensions in the margin.
 - The deck name ALWAYS appears in a bottom band on every card back and on
   the box front, whatever image is used (cover, custom back, logo
   fallback), with the text inside the 5 mm safe area.
@@ -288,74 +291,231 @@ def _back(c, deck_name, cover, ox, oy):
                     CARD_W - 2 * SAFE, BLEED + SAFE)
 
 
+def _box_geometry(n_cards):
+    """Tuck-box net dimensions in mm, for 63x88 mm cards (69x94 with
+    bleed). Front/back get 2 mm clearance over the card trim size so the
+    deck actually fits; depth grows with the card count (~0.35 mm/card).
+    Returns a dict so tests/print shops can check the dieline maths."""
+    depth = max(12.0, min(30.0, n_cards * 0.35 + 2.5))
+    return {
+        'width': 65.0,          # front/back panel width (63 card + 2)
+        'height': 90.0,         # front/back/side panel height (88 + 2)
+        'depth': depth,         # side panel width / box thickness
+        'glue_flap': 12.0,      # side glue flap, after the back panel
+        'tuck_flap': 16.0,      # closing flap beyond the top lid panel
+        'bottom_glue': 12.0,    # glue flap beyond the bottom panel
+        # Small dust flaps on top/bottom of BOTH side panels.
+        'dust_flap': max(11.0, min(18.0, depth * 0.85)),
+        'margin': 12.0,         # page margin holding the legend
+    }
+
+
+def _fill_polygon(c, points, color):
+    path = c.beginPath()
+    path.moveTo(*points[0])
+    for point in points[1:]:
+        path.lineTo(*point)
+    path.close()
+    c.saveState()
+    c.setFillColorRGB(*color)
+    c.drawPath(path, stroke=0, fill=1)
+    c.restoreState()
+
+
 def _box_page(c, deck_name, description, cover, n_cards):
-    """Simple tuck-box net. Depth sized from card count (~0.35 mm/card)."""
-    depth = max(12.0, min(30.0, n_cards * 0.35 + 2)) * MM
-    # panels left->right: side, front, side, back; flaps above/below front
-    net_w = depth + CARD_W + depth + CARD_W
-    net_h = depth + CARD_H + depth
-    page_w, page_h = net_w + 2 * BLEED, net_h + 2 * BLEED
+    """Tuck-box net (dieline), last page.
+
+    Panel row, left to right: side, front, side, back, glue flap.
+    Top: dust flaps on both side panels + lid panel on the front with a
+    tuck flap beyond it (inserts inside the back). Bottom: dust flaps on
+    both side panels + bottom panel on the front with a glue flap beyond
+    it (glued inside the back). Solid line = cut, dashed line = fold.
+    """
+    g = _box_geometry(n_cards)
+    W, H, D = g['width'] * MM, g['height'] * MM, g['depth'] * MM
+    glue, tuck = g['glue_flap'] * MM, g['tuck_flap'] * MM
+    bglue, dust = g['bottom_glue'] * MM, g['dust_flap'] * MM
+    margin = g['margin'] * MM
+    inset = min(3.5 * MM, D * 0.3)  # dust-flap trapezoid taper
+
+    net_w = D + W + D + W + glue
+    bottom_ext = D + bglue
+    top_ext = D + tuck
+    net_h = bottom_ext + H + top_ext
+    page_w, page_h = net_w + 2 * margin, net_h + 2 * margin
     c.setPageSize((page_w, page_h))
-    ox, oy = BLEED, BLEED
-    front_x = ox + depth
-    back_x = ox + depth + CARD_W + depth
-    mid_y = oy + depth
+    ox, oy = margin, margin
+    side1_x = ox
+    front_x = ox + D
+    side2_x = front_x + W
+    back_x = side2_x + D
+    glue_x = back_x + W
+    end_x = glue_x + glue
+    mid_y = oy + bottom_ext          # bottom edge of the panel row
+    top_y = mid_y + H                # top edge of the panel row
+    lid_top = top_y + D              # lid panel / tuck flap hinge
+    tuck_tip = lid_top + tuck
+    bot_panel_y = mid_y - D          # bottom panel / glue flap hinge
+    bot_tip = bot_panel_y - bglue
 
     c.setFillColorRGB(*CREAM)
     c.rect(0, 0, page_w, page_h, stroke=0, fill=1)
-    # Front panel: cover image + name band (bleed only on outer edges is
-    # approximated by drawing the image over the whole front panel).
-    band_h = _name_band_metrics(deck_name, CARD_W - 2 * SAFE, SAFE)[4]
-    if not (cover and _draw_image_cover(c, cover, front_x, mid_y,
-                                       CARD_W, CARD_H)):
-        # No cover: Relational Games logo on cream, above the name band.
+
+    flap_fill = (0.93, 0.89, 0.80)
+    # Dust flaps (top and bottom of both side panels), trapezoidal.
+    for sx in (side1_x, side2_x):
+        _fill_polygon(c, [(sx, top_y), (sx + inset, top_y + dust),
+                          (sx + D - inset, top_y + dust),
+                          (sx + D, top_y)], flap_fill)
+        _fill_polygon(c, [(sx, mid_y), (sx + inset, mid_y - dust),
+                          (sx + D - inset, mid_y - dust),
+                          (sx + D, mid_y)], flap_fill)
+    # Side glue flap (tapered ends), tuck flap and bottom glue flap.
+    _fill_polygon(c, [(glue_x, mid_y), (end_x, mid_y + 4 * MM),
+                      (end_x, top_y - 4 * MM), (glue_x, top_y)], flap_fill)
+    _fill_polygon(c, [(front_x + 3 * MM, lid_top),
+                      (front_x + 3 * MM, lid_top + 5 * MM),
+                      (front_x + 6 * MM, tuck_tip),
+                      (front_x + W - 6 * MM, tuck_tip),
+                      (front_x + W - 3 * MM, lid_top + 5 * MM),
+                      (front_x + W - 3 * MM, lid_top)], flap_fill)
+    _fill_polygon(c, [(front_x + 3 * MM, bot_panel_y),
+                      (front_x + 3 * MM, bot_panel_y - 5 * MM),
+                      (front_x + 6 * MM, bot_tip),
+                      (front_x + W - 6 * MM, bot_tip),
+                      (front_x + W - 3 * MM, bot_panel_y - 5 * MM),
+                      (front_x + W - 3 * MM, bot_panel_y)], flap_fill)
+    # Lid (top) and bottom panels.
+    c.setFillColorRGB(*TEAL)
+    c.rect(front_x, top_y, W, D, stroke=0, fill=1)
+    c.setFillColorRGB(1, 1, 1)
+    c.setFont('Helvetica-Bold', 9)
+    c.drawCentredString(front_x + W / 2, top_y + D / 2 - 3,
+                        _txt(deck_name)[:42])
+    c.setFillColorRGB(*flap_fill)
+    c.rect(front_x, bot_panel_y, W, D, stroke=0, fill=1)
+
+    # Front panel: cover image + name band (name always present).
+    band_h = _name_band_metrics(deck_name, W - 2 * SAFE, SAFE)[4]
+    if not (cover and _draw_image_cover(c, cover, front_x, mid_y, W, H)):
         c.setFillColorRGB(*CREAM)
-        c.rect(front_x, mid_y, CARD_W, CARD_H, stroke=0, fill=1)
+        c.rect(front_x, mid_y, W, H, stroke=0, fill=1)
         logo = _logo_bytes()
         if logo:
             _draw_image_contain(c, logo, front_x + SAFE,
                                 mid_y + band_h + 3 * MM,
-                                CARD_W - 2 * SAFE,
-                                CARD_H - band_h - 6 * MM)
-    # Deck name always on the box front, over cover/logo alike; text
-    # kept >= SAFE from the panel (fold/trim) edges.
-    _draw_name_band(c, deck_name, front_x, mid_y, CARD_W,
-                    CARD_W - 2 * SAFE, SAFE)
+                                W - 2 * SAFE, H - band_h - 6 * MM)
+    _draw_name_band(c, deck_name, front_x, mid_y, W,
+                    W - 2 * SAFE, SAFE)
     # Back panel: name + description.
-    _draw_centered(c, deck_name, back_x + CARD_W / 2,
-                   mid_y + CARD_H - 16 * MM, CARD_W - 2 * SAFE, 18 * MM,
+    _draw_centered(c, deck_name, back_x + W / 2,
+                   top_y - 16 * MM, W - 2 * SAFE, 18 * MM,
                    start_size=13, color=TEAL)
     if description:
-        _draw_centered(c, description, back_x + CARD_W / 2,
-                       mid_y + CARD_H / 2, CARD_W - 2 * SAFE, 45 * MM,
+        _draw_centered(c, description, back_x + W / 2,
+                       mid_y + H / 2, W - 2 * SAFE, 45 * MM,
                        font='Helvetica', start_size=9.5)
     c.setFillColorRGB(*TEAL)
     c.setFont('Helvetica', 8)
-    c.drawCentredString(back_x + CARD_W / 2, mid_y + 8 * MM,
+    c.drawCentredString(back_x + W / 2, mid_y + 8 * MM,
                         'relationalgames.com')
-    # Side panels: rotated deck name.
-    for side_x in (ox, ox + depth + CARD_W):
+    # Side panels: rotated deck name, shrunk to fit the panel.
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    side_name = _txt(deck_name)
+    side_size = 10.0
+    while side_size > 6 and stringWidth(
+            side_name, 'Helvetica-Bold', side_size) > H - 12 * MM:
+        side_size -= 0.5
+    for side_x in (side1_x, side2_x):
         c.saveState()
-        c.translate(side_x + depth / 2, mid_y + CARD_H / 2)
+        c.translate(side_x + D / 2, mid_y + H / 2)
         c.rotate(90)
         c.setFillColorRGB(*TEAL)
-        c.setFont('Helvetica-Bold', 10)
-        c.drawCentredString(0, -3.5, _txt(deck_name)[:48])
+        c.setFont('Helvetica-Bold', side_size)
+        c.drawCentredString(0, -side_size * 0.35, side_name)
         c.restoreState()
-    # Fold lines (dashed) + outer cut line.
+    # Flap labels (hidden once assembled; they tell the print shop and
+    # whoever folds a proof what each flap is for).
+    c.setFillColorRGB(0.45, 0.45, 0.45)
+    c.setFont('Helvetica', 6)
+    c.drawCentredString(front_x + W / 2, lid_top + tuck / 2 - 2,
+                        'ABA DE FECHO - TUCK')
+    c.drawCentredString(front_x + W / 2, bot_tip + bglue / 2 - 2,
+                        'COLA - GLUE')
+    for sx in (side1_x, side2_x):
+        c.drawCentredString(sx + D / 2, top_y + dust / 2 - 2, 'ABA')
+        c.drawCentredString(sx + D / 2, mid_y - dust / 2 - 2, 'ABA')
     c.saveState()
-    c.setStrokeColorRGB(0.55, 0.55, 0.55)
+    c.translate(glue_x + glue / 2, mid_y + H / 2)
+    c.rotate(90)
+    c.setFont('Helvetica', 6)
+    c.drawCentredString(0, -2, 'COLA - GLUE')
+    c.restoreState()
+
+    # Fold lines (dashed): panel hinges, dust-flap hinges, lid/tuck and
+    # bottom/glue hinges.
+    c.saveState()
+    c.setStrokeColorRGB(0.45, 0.45, 0.45)
     c.setLineWidth(0.4)
     c.setDash(3, 3)
-    for x in (front_x, front_x + CARD_W, back_x):
-        c.line(x, mid_y, x, mid_y + CARD_H)
-    for y in (mid_y, mid_y + CARD_H):
-        c.line(front_x, y, front_x + CARD_W, y)
+    for x in (front_x, side2_x, back_x, glue_x):
+        c.line(x, mid_y, x, top_y)
+    for sx in (side1_x, side2_x):
+        c.line(sx, top_y, sx + D, top_y)
+        c.line(sx, mid_y, sx + D, mid_y)
+    c.line(front_x, top_y, front_x + W, top_y)
+    c.line(front_x, mid_y, front_x + W, mid_y)
+    c.line(front_x + 3 * MM, lid_top, front_x + W - 3 * MM, lid_top)
+    c.line(front_x + 3 * MM, bot_panel_y,
+           front_x + W - 3 * MM, bot_panel_y)
     c.setDash()
-    c.setStrokeColorRGB(0.2, 0.2, 0.2)
-    c.rect(ox, mid_y, net_w, CARD_H, stroke=1, fill=0)
-    c.rect(front_x, oy, CARD_W, net_h, stroke=1, fill=0)
+    # Cut line (solid): outline of the whole net.
+    outline = [
+        (side1_x, top_y), (side1_x + inset, top_y + dust),
+        (side1_x + D - inset, top_y + dust), (front_x, top_y),
+        (front_x, lid_top), (front_x + 3 * MM, lid_top),
+        (front_x + 3 * MM, lid_top + 5 * MM),
+        (front_x + 6 * MM, tuck_tip), (front_x + W - 6 * MM, tuck_tip),
+        (front_x + W - 3 * MM, lid_top + 5 * MM),
+        (front_x + W - 3 * MM, lid_top), (front_x + W, lid_top),
+        (side2_x, top_y), (side2_x + inset, top_y + dust),
+        (side2_x + D - inset, top_y + dust), (back_x, top_y),
+        (glue_x, top_y), (end_x, top_y - 4 * MM),
+        (end_x, mid_y + 4 * MM), (glue_x, mid_y), (back_x, mid_y),
+        (side2_x + D - inset, mid_y - dust),
+        (side2_x + inset, mid_y - dust), (side2_x, mid_y),
+        (front_x + W, mid_y), (front_x + W, bot_panel_y),
+        (front_x + W - 3 * MM, bot_panel_y),
+        (front_x + W - 3 * MM, bot_panel_y - 5 * MM),
+        (front_x + W - 6 * MM, bot_tip), (front_x + 6 * MM, bot_tip),
+        (front_x + 3 * MM, bot_panel_y - 5 * MM),
+        (front_x + 3 * MM, bot_panel_y), (front_x, bot_panel_y),
+        (front_x, mid_y), (side1_x + D - inset, mid_y - dust),
+        (side1_x + inset, mid_y - dust), (side1_x, mid_y),
+    ]
+    path = c.beginPath()
+    path.moveTo(*outline[0])
+    for point in outline[1:]:
+        path.lineTo(*point)
+    path.close()
+    c.setStrokeColorRGB(0.15, 0.15, 0.15)
+    c.setLineWidth(0.7)
+    c.drawPath(path, stroke=1, fill=0)
     c.restoreState()
+
+    # Legend + dimensions in the page margin, outside the cut area.
+    c.setFillColorRGB(0.35, 0.35, 0.35)
+    c.setFont('Helvetica-Bold', 8)
+    c.drawString(margin, page_h - 7 * MM,
+                 _txt('Caixa tuck - planificação / Tuck box - dieline'))
+    c.setFont('Helvetica', 7.5)
+    c.drawString(
+        margin, page_h - 10.5 * MM,
+        _txt('Contínua = corte, tracejada = vinco | frente/verso '
+             '%.0fx%.0f, lateral %.1f (%d cartas), colagem %.0f, '
+             'fecho %.0f, abas %.1f mm' % (
+                 g['width'], g['height'], g['depth'], n_cards,
+                 g['glue_flap'], g['tuck_flap'], g['dust_flap'])))
     c.showPage()
 
 
