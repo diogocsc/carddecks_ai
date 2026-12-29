@@ -355,6 +355,12 @@ class AiController(http.Controller):
                 'retrying credit-pack checkout without it')
             params.pop('excluded_payment_method_types')
             session = stripe.checkout.Session.create(**params)
+        if not request.env['stripe.payment'].sudo(
+        ).stripe_livemode_matches(session, config):
+            _logger.error(
+                'Stripe credit-pack Checkout Session mode mismatch; '
+                'refusing redirect')
+            return request.redirect('/ai/credits')
         return request.redirect(session.url, code=303, local=False)
 
     @http.route('/ai/credits/success', type='http', auth='public',
@@ -494,6 +500,16 @@ class AiController(http.Controller):
                     'Ainda não foi possível confirmar o pagamento. '
                     'Reabre esta página daqui a pouco.')
             if session is not None:
+                # Defense in depth: never credit a test session in a
+                # live-configured database, or a live session in a
+                # test-configured one. (Retrieval with the configured
+                # secret key normally already enforces this.)
+                mode_matches = request.env['stripe.payment'].sudo(
+                ).stripe_livemode_matches(session, config)
+                if not mode_matches:
+                    _logger.error(
+                        'Stripe credits success: livemode mismatch; '
+                        'refusing to credit')
                 meta = session.get('metadata') or {}
                 try:
                     credits = int(meta.get('credits') or 0)
@@ -503,7 +519,8 @@ class AiController(http.Controller):
                 pack = CREDIT_PACKS.get(str(credits))
                 payer = request.env['res.users'].sudo().browse(payer_id)
                 valid = (
-                    session.get('payment_status') == 'paid'
+                    mode_matches
+                    and session.get('payment_status') == 'paid'
                     and payer.exists()
                     and pack is not None and pack[0] == credits
                     and session.get('amount_total') == pack[1]
