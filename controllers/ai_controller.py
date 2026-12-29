@@ -328,6 +328,14 @@ class AiController(http.Controller):
         deck = env['carddecks.deck'].sudo().browse(deck_id)
         if not deck.exists():
             return request.not_found()
+        # Audio follows deck access: try_out stays public, free/premium
+        # need a registered user with the right plan (can_user_access).
+        if hasattr(deck, 'can_user_access') and \
+                not deck.can_user_access(env.user):
+            if env.user._is_public():
+                return request.redirect(
+                    '/web/login?redirect=/deck/%d/audio' % deck.id)
+            return request.redirect('/decks')
         cards = env['carddecks.card'].sudo().search(
             [('deck', '=', deck.id)])
         lang = 'en-US' if (env.context.get('lang') or '').startswith('en') \
