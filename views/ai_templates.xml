@@ -72,7 +72,7 @@
                         <div class="card px-3 py-2 d-flex flex-row justify-content-between align-items-center" style="height:auto;width:auto;min-height:0;max-width:none">
                             <div>
                                 <strong>500 <t t-if="is_en">credits</t><t t-else="">créditos</t></strong>
-                                <span class="text-muted ms-2">4,99 €</span>
+                                <span class="text-muted ms-2"><t t-if="is_en">€4.99</t><t t-else="">4,99 €</t></span>
                             </div>
                             <form method="post" action="/ai/credits/buy/500" class="mb-0">
                                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
@@ -84,7 +84,7 @@
                         <div class="card px-3 py-2 d-flex flex-row justify-content-between align-items-center" style="height:auto;width:auto;min-height:0;max-width:none">
                             <div>
                                 <strong>1500 <t t-if="is_en">credits</t><t t-else="">créditos</t></strong>
-                                <span class="text-muted ms-2">11,99 €</span>
+                                <span class="text-muted ms-2"><t t-if="is_en">€11.99</t><t t-else="">11,99 €</t></span>
                             </div>
                             <form method="post" action="/ai/credits/buy/1500" class="mb-0">
                                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>

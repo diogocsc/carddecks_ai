@@ -318,7 +318,8 @@ class AiController(http.Controller):
                         'carddecks.ai.credit.account'].get_or_create(
                             request.env.user)
                     account.credit(credits, reason)
-                    message = '+%d créditos adicionados. Obrigado!' % credits
+                    is_en = (request.httprequest.path or '').startswith('/en/')
+                message = ('+%d credits added. Thank you!' % credits) if is_en else ('+%d créditos adicionados. Obrigado!' % credits)
         account = request.env['carddecks.ai.credit.account'].get_or_create(
             request.env.user)
         return request.render('carddecks_ai.credits_page', {
