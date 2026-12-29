@@ -72,10 +72,48 @@
         <field name="view_mode">tree</field>
         <field name="search_view_id" ref="view_pdf_download_search"/>
     </record>
+
+    <record id="view_pdf_download_ranking_tree" model="ir.ui.view">
+        <field name="name">carddecks.pdf.download.ranking.tree</field>
+        <field name="model">carddecks.pdf.download.ranking</field>
+        <field name="arch" type="xml">
+            <tree create="false" edit="false" delete="false">
+                <field name="deck_id"/>
+                <field name="deck_name"/>
+                <field name="download_count"/>
+                <field name="downloads_30d"/>
+                <field name="unique_users"/>
+                <field name="last_download"/>
+            </tree>
+        </field>
+    </record>
+    <record id="view_pdf_download_ranking_search" model="ir.ui.view">
+        <field name="name">carddecks.pdf.download.ranking.search</field>
+        <field name="model">carddecks.pdf.download.ranking</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="deck_id"/>
+                <field name="deck_name"/>
+            </search>
+        </field>
+    </record>
+    <record id="action_pdf_download_ranking" model="ir.actions.act_window">
+        <field name="name">Most Downloaded</field>
+        <field name="res_model">carddecks.pdf.download.ranking</field>
+        <field name="view_mode">tree</field>
+        <field name="search_view_id" ref="view_pdf_download_ranking_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                No PDF downloads yet — the ranking of most downloaded
+                decks will appear here.
+            </p>
+        </field>
+    </record>
     <menuitem id="menu_carddecks_ai_root" name="Card Decks AI" sequence="90"/>
     <menuitem id="menu_ai_generation" name="AI Generations" parent="menu_carddecks_ai_root" action="action_ai_generation"/>
     <menuitem id="menu_ai_credit_account" name="AI Credit Accounts" parent="menu_carddecks_ai_root" action="action_ai_credit_account"/>
     <menuitem id="menu_pdf_download" name="PDF Downloads" parent="menu_carddecks_ai_root" action="action_pdf_download" groups="base.group_system"/>
+    <menuitem id="menu_pdf_download_ranking" name="Most Downloaded" parent="menu_carddecks_ai_root" action="action_pdf_download_ranking" groups="base.group_system"/>
     <record id="action_backfill_ai_flags" model="ir.actions.server">
         <field name="name">Backfill AI flags</field>
         <field name="model_id" ref="model_carddecks_ai_generation"/>

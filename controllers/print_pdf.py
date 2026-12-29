@@ -578,12 +578,47 @@ if http is not None:
             """Same visibility as the /decks listing
             (carddecks.deck.get_accessible_decks): public + approved
             (legacy decks with no approval_status count as approved).
-            Includes premium and for-sale decks: any registered user
-            who can see the deck in the listing may export it.
+            Includes premium decks. For-sale decks are the exception
+            (see _can_export): only owner, buyer or admin.
             Private/unapproved decks stay owner/admin only."""
             return bool(deck.is_public) and (
                 not deck.approval_status
                 or deck.approval_status == 'approved')
+
+
+        @staticmethod
+        def _is_for_sale(deck):
+            return bool(
+                getattr(deck, 'listing_status', False) == 'for_sale'
+                or getattr(deck, 'marketplace_for_sale_credits', False)
+                or getattr(deck, 'marketplace_for_sale', False))
+
+        @staticmethod
+        def _has_entitlement(deck, user):
+            # Marketplace is a separate module (it depends on this
+            # one), so check the registry instead of depending on it.
+            if 'carddecks_marketplace.entitlement' not in deck.env:
+                return False
+            try:
+                return bool(deck.env[
+                    'carddecks_marketplace.entitlement'].sudo(
+                ).search_count([
+                    ('deck_id', '=', deck.id),
+                    ('user_id', '=', user.id),
+                    ('active', '=', True)]))
+            except Exception:
+                _logger.exception('print PDF: entitlement check failed')
+                return False
+
+        @classmethod
+        def _can_export(cls, deck, user):
+            if (deck.creator_user_id.id == user.id
+                    or user.has_group('base.group_system')):
+                return True
+            if cls._is_for_sale(deck):
+                # For-sale decks: only buyers may export the PDF.
+                return cls._has_entitlement(deck, user)
+            return cls._visible_to_registered(deck)
 
         @http.route(['/deck/<int:deck_id>/print-pdf',
                      '/my/deck/<int:deck_id>/print-pdf'], type='http',
@@ -598,9 +633,9 @@ if http is not None:
                 # straight back to the PDF.
                 return request.redirect(
                     '/web/login?redirect=/deck/%d/print-pdf' % deck.id)
-            if (deck.creator_user_id.id != env.user.id
-                    and not env.user.has_group('base.group_system')
-                    and not self._visible_to_registered(deck)):
+            if not self._can_export(deck, env.user):
+                # Refused (incl. for-sale deck not bought): no PDF,
+                # and no download is logged.
                 return request.redirect('/decks')
             cards = env['carddecks.card'].sudo().search(
                 [('deck', '=', deck.id)], order='id')

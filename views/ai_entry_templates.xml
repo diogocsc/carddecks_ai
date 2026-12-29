@@ -151,25 +151,35 @@
     <!-- Print-shop PDF: icon button on every deck card in the listing
          (featured + grid) and on the deck page, for registered users
          only (hidden from visitors). Server re-checks visibility:
-         public + approved decks, or owner/admin. No credits. -->
+         public + approved decks, or owner/admin; for-sale decks only
+         owner/buyer/admin (others see a disabled icon). No credits. -->
     <template id="deck_list_print_pdf_button" inherit_id="subscription_plans.deck_list_page" name="Deck list print PDF button">
         <xpath expr="//a[contains(@t-att-href,'/play')]" position="after">
-            <a t-if="not user._is_public()" t-attf-href="/deck/#{deck.id}/print-pdf" class="btn btn-outline-secondary" style="flex:0 0 auto" t-att-title="'Print-shop PDF' if ((request.context.get('lang') or '').startswith('en')) else 'PDF para gráfica'">
+            <a t-if="not user._is_public() and (not (getattr(deck,'listing_status',False) == 'for_sale' or getattr(deck,'marketplace_for_sale_credits',False) or getattr(deck,'marketplace_for_sale',False)) or deck.creator_user_id.id == user.id or user.has_group('base.group_system') or (hasattr(deck,'marketplace_user_owns') and deck.marketplace_user_owns(user)))" t-attf-href="/deck/#{deck.id}/print-pdf" class="btn btn-outline-secondary" style="flex:0 0 auto" t-att-title="'Print-shop PDF' if ((request.context.get('lang') or '').startswith('en')) else 'PDF para gráfica'">
                 <i class="fa fa-file-pdf-o"></i>
             </a>
+            <span t-elif="not user._is_public()" class="btn btn-outline-secondary disabled" style="flex:0 0 auto" aria-disabled="true" t-att-title="'PDF available after buying this deck' if ((request.context.get('lang') or '').startswith('en')) else 'PDF disponível após comprares este baralho'">
+                <i class="fa fa-file-pdf-o"></i>
+            </span>
         </xpath>
         <xpath expr="(//a[contains(@t-att-href,'/play')])[position()>1]" position="after">
-            <a t-if="not user._is_public()" t-attf-href="/deck/#{deck.id}/print-pdf" class="btn btn-outline-secondary" style="flex:0 0 auto" t-att-title="'Print-shop PDF' if ((request.context.get('lang') or '').startswith('en')) else 'PDF para gráfica'">
+            <a t-if="not user._is_public() and (not (getattr(deck,'listing_status',False) == 'for_sale' or getattr(deck,'marketplace_for_sale_credits',False) or getattr(deck,'marketplace_for_sale',False)) or deck.creator_user_id.id == user.id or user.has_group('base.group_system') or (hasattr(deck,'marketplace_user_owns') and deck.marketplace_user_owns(user)))" t-attf-href="/deck/#{deck.id}/print-pdf" class="btn btn-outline-secondary" style="flex:0 0 auto" t-att-title="'Print-shop PDF' if ((request.context.get('lang') or '').startswith('en')) else 'PDF para gráfica'">
                 <i class="fa fa-file-pdf-o"></i>
             </a>
+            <span t-elif="not user._is_public()" class="btn btn-outline-secondary disabled" style="flex:0 0 auto" aria-disabled="true" t-att-title="'PDF available after buying this deck' if ((request.context.get('lang') or '').startswith('en')) else 'PDF disponível após comprares este baralho'">
+                <i class="fa fa-file-pdf-o"></i>
+            </span>
         </xpath>
     </template>
 
     <template id="deck_detail_print_pdf_button" inherit_id="subscription_plans.deck_detail_page" name="Deck detail print PDF button">
         <xpath expr="//h1" position="after">
-            <a t-if="not user._is_public() and (deck.creator_user_id.id == user.id or user.has_group('base.group_system') or (deck.is_public and (not deck.approval_status or deck.approval_status == 'approved')))" t-attf-href="/deck/#{deck.id}/print-pdf" class="btn btn-outline-secondary btn-sm mt-2 ms-1">
+            <a t-if="not user._is_public() and (deck.creator_user_id.id == user.id or user.has_group('base.group_system') or (hasattr(deck,'marketplace_user_owns') and deck.marketplace_user_owns(user)) or (not (getattr(deck,'listing_status',False) == 'for_sale' or getattr(deck,'marketplace_for_sale_credits',False) or getattr(deck,'marketplace_for_sale',False)) and deck.is_public and (not deck.approval_status or deck.approval_status == 'approved')))" t-attf-href="/deck/#{deck.id}/print-pdf" class="btn btn-outline-secondary btn-sm mt-2 ms-1">
                 <i class="fa fa-print me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">PDF para gráfica</t><t t-else="">Print-shop PDF</t>
             </a>
+            <span t-elif="not user._is_public() and (getattr(deck,'listing_status',False) == 'for_sale' or getattr(deck,'marketplace_for_sale_credits',False) or getattr(deck,'marketplace_for_sale',False))" class="btn btn-outline-secondary btn-sm mt-2 ms-1 disabled" aria-disabled="true" t-att-title="'PDF available after buying this deck' if ((request.context.get('lang') or '').startswith('en')) else 'PDF disponível após comprares este baralho'">
+                <i class="fa fa-print me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">PDF após compra</t><t t-else="">PDF after purchase</t>
+            </span>
         </xpath>
     </template>
 

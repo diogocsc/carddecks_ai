@@ -46,4 +46,10 @@
         <field name="domain_force">[(1, '=', 1)]</field>
         <field name="groups" eval="[(4, ref('base.group_system'))]"/>
     </record>
+    <record id="rule_pdf_download_ranking_admin" model="ir.rule">
+        <field name="name">PDF download ranking: admin only</field>
+        <field name="model_id" ref="model_carddecks_pdf_download_ranking"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('base.group_system'))]"/>
+    </record>
 </odoo>
