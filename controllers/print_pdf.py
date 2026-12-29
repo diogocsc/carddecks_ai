@@ -266,7 +266,7 @@ def _box_page(c, deck_name, description, cover, n_cards):
 
 
 def build_deck_pdf(deck_name, description, cover_bytes, cards,
-                   marks=False, include_box=True):
+                   marks=False, include_box=True, back_bytes=None):
     """cards: list of {'text', 'image' (bytes or None),
     'image_has_text_below' (bool)}. Returns PDF bytes."""
     from reportlab.pdfgen import canvas
@@ -282,7 +282,9 @@ def build_deck_pdf(deck_name, description, cover_bytes, cards,
             _crop_marks(c, margin, margin)
         c.showPage()
         c.setPageSize(page)
-        _back(c, deck_name, cover_bytes, margin, margin)
+        _back(c, deck_name,
+              cover_bytes if back_bytes is None else back_bytes,
+              margin, margin)
         if marks:
             _crop_marks(c, margin, margin)
         c.showPage()
@@ -292,16 +294,16 @@ def build_deck_pdf(deck_name, description, cover_bytes, cards,
     return buf.getvalue()
 
 
-def _fetch_image(record):
+def _fetch_image(record, binary_field='image', url_field='url'):
     """Image bytes from binary field, else from URL. None on any failure."""
     import base64
-    raw = getattr(record, 'image', None)
+    raw = getattr(record, binary_field, None)
     if raw:
         try:
             return base64.b64decode(raw)
         except Exception:
             pass
-    url = getattr(record, 'url', None)
+    url = getattr(record, url_field, None)
     if url:
         try:
             import requests
@@ -333,12 +335,38 @@ if http is not None:
                 'image': _fetch_image(card),
                 'image_has_text_below': bool(card.image_has_text_below),
             } for card in cards]
+            if deck.card_back_use_cover:
+                back = None  # reuse cover
+            else:
+                back = _fetch_image(deck, 'card_back_image',
+                                    'card_back_url') or b''
             pdf = build_deck_pdf(deck.name or '', deck.description or '',
                                  _fetch_image(deck), data,
-                                 marks=bool(marks))
+                                 marks=bool(marks), back_bytes=back)
             filename = 'baralho-%d-grafica.pdf' % deck.id
             return request.make_response(pdf, headers=[
                 ('Content-Type', 'application/pdf'),
                 ('Content-Disposition',
                  'attachment; filename="%s"' % filename),
             ])
+
+        @http.route('/my/deck/<int:deck_id>/card-back', type='http',
+                    auth='user', website=True, methods=['POST'], csrf=True)
+        def deck_card_back_save(self, deck_id, **kwargs):
+            import base64
+            env = request.env
+            deck = env['carddecks.deck'].sudo().browse(deck_id)
+            if not deck.exists() or (
+                    deck.creator_user_id.id != env.user.id
+                    and not env.user.has_group('base.group_system')):
+                return request.redirect('/my/decks')
+            vals = {
+                'card_back_use_cover': bool(kwargs.get('card_back_use_cover')),
+                'card_back_url': (kwargs.get('card_back_url') or '').strip()
+                or False,
+            }
+            upload = kwargs.get('card_back_file')
+            if upload is not None and getattr(upload, 'filename', ''):
+                vals['card_back_image'] = base64.b64encode(upload.read())
+            deck.write(vals)
+            return request.redirect('/my/deck/%d/edit' % deck.id)
