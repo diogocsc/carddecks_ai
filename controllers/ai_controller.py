@@ -306,7 +306,21 @@ class AiController(http.Controller):
         base = public_base_url(
             request.httprequest.scheme, request.httprequest.host,
             request.httprequest.headers.get('X-Forwarded-Proto', ''))
-        session = stripe.checkout.Session.create(
+        # Dynamic payment methods: deliberately NO payment_method_types.
+        # Stripe then shows whatever is enabled in the Dashboard
+        # (Settings -> Payments -> Payment methods) and eligible for
+        # EUR/PT: card (+ Apple Pay/Google Pay/Link wallets), MB WAY
+        # and PayPal confirm instantly, which is what credit packs
+        # need. Delayed-notification methods are excluded per session:
+        # Multibanco (voucher paid hours/days later), SEPA Direct
+        # Debit and bank transfer (customer_balance) complete the
+        # Checkout Session while payment_status is still 'unpaid' and
+        # only settle via checkout.session.async_payment_succeeded
+        # webhooks -- which this module does not handle, so credits
+        # would never land unless the buyer reopened the success URL.
+        # If async methods are ever wanted, add the webhook first,
+        # then drop them from this exclusion list.
+        params = dict(
             mode='payment',
             line_items=[{
                 'price_data': {
@@ -315,6 +329,8 @@ class AiController(http.Controller):
                 },
                 'quantity': 1,
             }],
+            excluded_payment_method_types=[
+                'multibanco', 'sepa_debit', 'customer_balance'],
             # NOT session_id: that name is reserved by Odoo for its
             # own web session and is stripped from controller params,
             # so the Stripe reference never reached credits_success.
@@ -324,6 +340,21 @@ class AiController(http.Controller):
             metadata={'credits': str(credits),
                       'user_id': str(request.env.user.id)},
         )
+        try:
+            session = stripe.checkout.Session.create(**params)
+        except stripe.error.InvalidRequestError as exc:
+            # Older Stripe API versions reject
+            # excluded_payment_method_types; buying credits must not
+            # break over it. The success route still only credits on
+            # payment_status == 'paid', so retrying without the
+            # exclusion is safe (async methods just stay pending).
+            if 'excluded_payment_method_types' not in str(exc):
+                raise
+            _logger.warning(
+                'Stripe API rejected excluded_payment_method_types; '
+                'retrying credit-pack checkout without it')
+            params.pop('excluded_payment_method_types')
+            session = stripe.checkout.Session.create(**params)
         return request.redirect(session.url, code=303, local=False)
 
     @http.route('/ai/credits/success', type='http', auth='public',
@@ -450,11 +481,29 @@ class AiController(http.Controller):
                     if request.env.user.id == payer.id:
                         balance = account.balance
                 elif session.get('payment_status') != 'paid':
-                    message = (
-                        'Payment not completed yet; no credits added.'
-                        if is_en else
-                        'Pagamento ainda não concluído; '
-                        'nenhum crédito adicionado.')
+                    # Never credit before 'paid'. A completed session
+                    # that is still unpaid means a delayed method
+                    # (e.g. Multibanco voucher) awaiting settlement;
+                    # those are excluded at checkout creation, but if
+                    # one ever gets through, reopening this page after
+                    # paying credits it (idempotently).
+                    if session.get('status') == 'complete':
+                        message = (
+                            'Payment pending confirmation; credits '
+                            'are added once it confirms. Reopen this '
+                            'page after paying.'
+                            if is_en else
+                            'Pagamento pendente de confirmação; os '
+                            'créditos são adicionados quando '
+                            'confirmar. Reabre esta página depois '
+                            'de pagar.')
+                    else:
+                        message = (
+                            'Payment not completed yet; '
+                            'no credits added.'
+                            if is_en else
+                            'Pagamento ainda não concluído; '
+                            'nenhum crédito adicionado.')
                 else:
                     _logger.warning(
                         'Stripe credits success: session %s did not '

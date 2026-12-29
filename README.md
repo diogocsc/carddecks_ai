@@ -23,3 +23,16 @@ Re-run: Card Decks AI > "Backfill AI flags" menu (admin only; the list
 header button only appears with a record selected, which is standard
 Odoo list behaviour). Deck page notes (deck/cover/cards created with AI)
 show whenever the flags are set, including fully-AI decks.
+
+## Credit packs / Stripe payment methods
+Checkout Session is created WITHOUT `payment_method_types` (dynamic
+payment methods): Stripe shows what is enabled in the Dashboard
+(Settings > Payments > Payment methods) and eligible for EUR/PT --
+card, Apple Pay/Google Pay/Link, MB WAY, PayPal. Delayed methods
+(Multibanco, SEPA Direct Debit, bank transfer) are excluded per
+session via `excluded_payment_method_types` because they settle
+asynchronously and this module has no webhook handler; credits only
+land on `payment_status == 'paid'` in `/ai/credits/success`.
+To offer Multibanco/SEPA later: implement
+`checkout.session.async_payment_succeeded` webhook first, then remove
+the exclusion.
