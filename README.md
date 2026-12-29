@@ -36,3 +36,12 @@ land on `payment_status == 'paid'` in `/ai/credits/success`.
 To offer Multibanco/SEPA later: implement
 `checkout.session.async_payment_succeeded` webhook first, then remove
 the exclusion.
+
+## Print-shop PDF export
+`/deck/<id>/print-pdf` (alias `/my/deck/<id>/print-pdf`): any
+registered user may export any deck visible to them in the /decks
+listing (public + approved, including premium and for-sale decks),
+free of credits. Private/unapproved decks: owner/admin only.
+Visitors are redirected to login and back to the PDF. Entry points:
+PDF icon on each listing card (featured + grid), button on the deck
+page, My Decks and the deck editor.

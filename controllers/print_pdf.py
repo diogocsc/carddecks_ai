@@ -573,15 +573,35 @@ if http is not None:
 
     class PrintPdfController(http.Controller):
 
-        @http.route('/my/deck/<int:deck_id>/print-pdf', type='http',
-                    auth='user', website=True)
+        @staticmethod
+        def _visible_to_registered(deck):
+            """Same visibility as the /decks listing
+            (carddecks.deck.get_accessible_decks): public + approved
+            (legacy decks with no approval_status count as approved).
+            Includes premium and for-sale decks: any registered user
+            who can see the deck in the listing may export it.
+            Private/unapproved decks stay owner/admin only."""
+            return bool(deck.is_public) and (
+                not deck.approval_status
+                or deck.approval_status == 'approved')
+
+        @http.route(['/deck/<int:deck_id>/print-pdf',
+                     '/my/deck/<int:deck_id>/print-pdf'], type='http',
+                    auth='public', website=True)
         def deck_print_pdf(self, deck_id, marks=None, **kwargs):
             env = request.env
             deck = env['carddecks.deck'].sudo().browse(deck_id)
-            if not deck.exists() or (
-                    deck.creator_user_id.id != env.user.id
-                    and not env.user.has_group('base.group_system')):
-                return request.redirect('/my/decks')
+            if not deck.exists():
+                return request.redirect('/decks')
+            if env.user._is_public():
+                # Visitors must register/log in first, then come
+                # straight back to the PDF.
+                return request.redirect(
+                    '/web/login?redirect=/deck/%d/print-pdf' % deck.id)
+            if (deck.creator_user_id.id != env.user.id
+                    and not env.user.has_group('base.group_system')
+                    and not self._visible_to_registered(deck)):
+                return request.redirect('/decks')
             cards = env['carddecks.card'].sudo().search(
                 [('deck', '=', deck.id)], order='id')
             data = [{
