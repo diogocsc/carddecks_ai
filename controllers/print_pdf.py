@@ -1,0 +1,344 @@
+# -*- coding: utf-8 -*-
+"""Print-ready PDF export of a deck, for a print shop / POD dropshipping.
+
+Layout (what POD printers such as Doxzoo/QPMN ask for):
+- Poker card 63x88 mm + 3 mm bleed on every side -> page 69x94 mm.
+- Two pages per card, alternating: page 1 = front of card 1,
+  page 2 = back of card 1, page 3 = front of card 2, ...
+- Last page: simple tuck-box net (front/back/sides/flaps) with fold lines.
+- Optional ?marks=1 adds a 6 mm margin around each card page with crop
+  marks outside the bleed (default off: POD printers want exact size).
+
+reportlab ships with Odoo itself, so no extra dependency on the server.
+Images are RGB (digital print shops accept RGB; convert to CMYK only if
+the shop explicitly asks). Text uses Helvetica (built-in, latin-1).
+"""
+import io
+import logging
+
+_logger = logging.getLogger(__name__)
+
+try:
+    from odoo import http
+    from odoo.http import request
+except ImportError:  # allow importing build_deck_pdf outside Odoo (tests)
+    http = None
+    request = None
+
+MM = 72.0 / 25.4
+CARD_W, CARD_H = 63 * MM, 88 * MM
+BLEED = 3 * MM
+PAGE_W, PAGE_H = CARD_W + 2 * BLEED, CARD_H + 2 * BLEED
+SAFE = 5 * MM  # keep text at least this far from the trim edge
+
+CREAM = (0.98, 0.96, 0.90)
+TEAL = (0.05, 0.45, 0.48)
+CORAL = (0.94, 0.42, 0.35)
+DARK = (0.16, 0.16, 0.18)
+
+
+def _txt(s):
+    s = s or ''
+    for src, dst in (('\u2014', '-'), ('\u2013', '-'), ('\u2018', "'"),
+                     ('\u2019', "'"), ('\u201c', '"'), ('\u201d', '"'),
+                     ('\u2026', '...')):
+        s = s.replace(src, dst)
+    return s.encode('latin-1', 'replace').decode('latin-1')
+
+
+def _wrap(c, text, font, size, max_width):
+    from reportlab.pdfbase.pdfmetrics import stringWidth
+    lines = []
+    for paragraph in _txt(text).split('\n'):
+        words, line = paragraph.split(), ''
+        for word in words:
+            trial = (line + ' ' + word).strip()
+            if stringWidth(trial, font, size) <= max_width or not line:
+                line = trial
+            else:
+                lines.append(line)
+                line = word
+        if line:
+            lines.append(line)
+    return lines
+
+
+def _draw_centered(c, text, cx, cy, max_width, max_height,
+                   font='Helvetica-Bold', start_size=15, color=DARK):
+    """Draw wrapped text centered at (cx, cy), shrinking to fit."""
+    size = start_size
+    while size > 7:
+        lines = _wrap(c, text, font, size, max_width)
+        if len(lines) * size * 1.3 <= max_height:
+            break
+        size -= 1
+    lines = _wrap(c, text, font, size, max_width)
+    c.setFillColorRGB(*color)
+    c.setFont(font, size)
+    y = cy + (len(lines) * size * 1.3) / 2 - size
+    for line in lines:
+        c.drawCentredString(cx, y, line)
+        y -= size * 1.3
+    return size
+
+
+def _draw_image_cover(c, image_bytes, x, y, w, h):
+    """Draw image filling (x, y, w, h), center-cropped. True on success."""
+    try:
+        from reportlab.lib.utils import ImageReader
+        reader = ImageReader(io.BytesIO(image_bytes))
+        iw, ih = reader.getSize()
+        scale = max(w / iw, h / ih)
+        dw, dh = iw * scale, ih * scale
+        c.saveState()
+        path = c.beginPath()
+        path.rect(x, y, w, h)
+        c.clipPath(path, stroke=0, fill=0)
+        c.drawImage(reader, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh)
+        c.restoreState()
+        return True
+    except Exception:
+        _logger.exception('print PDF: could not draw image')
+        return False
+
+
+def _crop_marks(c, ox, oy):
+    """Crop marks at trim corners, in the margin outside the bleed."""
+    c.saveState()
+    c.setStrokeColorRGB(0, 0, 0)
+    c.setLineWidth(0.25)
+    gap, length = 1.5 * MM, 4 * MM
+    for tx in (ox + BLEED, ox + BLEED + CARD_W):
+        for ty in (oy + BLEED, oy + BLEED + CARD_H):
+            sx = -1 if tx < ox + PAGE_W / 2 else 1
+            sy = -1 if ty < oy + PAGE_H / 2 else 1
+            c.line(tx + sx * gap, ty, tx + sx * (gap + length), ty)
+            c.line(tx, ty + sy * gap, tx, ty + sy * (gap + length))
+    c.restoreState()
+
+
+def _face(c, deck_name, card, ox, oy):
+    text = card.get('text') or ''
+    image = card.get('image')
+    c.setFillColorRGB(*CREAM)
+    c.rect(ox, oy, PAGE_W, PAGE_H, stroke=0, fill=1)
+    drawn = False
+    if image:
+        if card.get('image_has_text_below') and text:
+            img_h = PAGE_H * 0.64
+            drawn = _draw_image_cover(c, image, ox, oy + PAGE_H - img_h,
+                                      PAGE_W, img_h)
+            if drawn:
+                _draw_centered(c, text, ox + PAGE_W / 2,
+                               oy + (PAGE_H - img_h) / 2,
+                               CARD_W - 2 * SAFE, PAGE_H - img_h - 2 * SAFE,
+                               start_size=13)
+        else:
+            drawn = _draw_image_cover(c, image, ox, oy, PAGE_W, PAGE_H)
+            if drawn and text:
+                band_h = 26 * MM
+                c.saveState()
+                c.setFillColorRGB(*CREAM)
+                if hasattr(c, 'setFillAlpha'):
+                    c.setFillAlpha(0.92)
+                c.rect(ox, oy, PAGE_W, band_h, stroke=0, fill=1)
+                c.restoreState()
+                _draw_centered(c, text, ox + PAGE_W / 2, oy + band_h / 2,
+                               CARD_W - 2 * SAFE, band_h - 2 * SAFE,
+                               start_size=12)
+    if not drawn:
+        # Text-only card: cream, teal border inside the safe area.
+        inset = BLEED + SAFE
+        c.setStrokeColorRGB(*TEAL)
+        c.setLineWidth(1.2)
+        c.roundRect(ox + inset, oy + inset, PAGE_W - 2 * inset,
+                    PAGE_H - 2 * inset, 4 * MM, stroke=1, fill=0)
+        c.setFillColorRGB(*TEAL)
+        c.setFont('Helvetica', 7.5)
+        c.drawCentredString(ox + PAGE_W / 2, oy + PAGE_H - inset - 6 * MM,
+                            _txt(deck_name)[:60])
+        _draw_centered(c, text, ox + PAGE_W / 2, oy + PAGE_H / 2,
+                       CARD_W - 2 * SAFE - 4 * MM, CARD_H - 30 * MM,
+                       start_size=15)
+        c.setFillColorRGB(*CORAL)
+        c.circle(ox + PAGE_W / 2, oy + inset + 6 * MM, 1.6 * MM,
+                 stroke=0, fill=1)
+
+
+def _back(c, deck_name, cover, ox, oy):
+    drawn = bool(cover) and _draw_image_cover(c, cover, ox, oy,
+                                              PAGE_W, PAGE_H)
+    if drawn:
+        band_h = 20 * MM
+        c.saveState()
+        c.setFillColorRGB(*TEAL)
+        if hasattr(c, 'setFillAlpha'):
+            c.setFillAlpha(0.92)
+        c.rect(ox, oy, PAGE_W, band_h, stroke=0, fill=1)
+        c.restoreState()
+        _draw_centered(c, deck_name, ox + PAGE_W / 2, oy + band_h / 2,
+                       CARD_W - 2 * SAFE, band_h - 2 * SAFE,
+                       start_size=14, color=(1, 1, 1))
+    else:
+        c.setFillColorRGB(*TEAL)
+        c.rect(ox, oy, PAGE_W, PAGE_H, stroke=0, fill=1)
+        inset = BLEED + SAFE
+        c.setStrokeColorRGB(*CREAM)
+        c.setLineWidth(1.2)
+        c.roundRect(ox + inset, oy + inset, PAGE_W - 2 * inset,
+                    PAGE_H - 2 * inset, 4 * MM, stroke=1, fill=0)
+        _draw_centered(c, deck_name, ox + PAGE_W / 2, oy + PAGE_H / 2 + 4 * MM,
+                       CARD_W - 2 * SAFE - 4 * MM, 40 * MM,
+                       start_size=17, color=CREAM)
+        c.setFillColorRGB(*CREAM)
+        c.setFont('Helvetica', 8)
+        c.drawCentredString(ox + PAGE_W / 2, oy + inset + 7 * MM,
+                            'relationalgames.com')
+
+
+def _box_page(c, deck_name, description, cover, n_cards):
+    """Simple tuck-box net. Depth sized from card count (~0.35 mm/card)."""
+    depth = max(12.0, min(30.0, n_cards * 0.35 + 2)) * MM
+    # panels left->right: side, front, side, back; flaps above/below front
+    net_w = depth + CARD_W + depth + CARD_W
+    net_h = depth + CARD_H + depth
+    page_w, page_h = net_w + 2 * BLEED, net_h + 2 * BLEED
+    c.setPageSize((page_w, page_h))
+    ox, oy = BLEED, BLEED
+    front_x = ox + depth
+    back_x = ox + depth + CARD_W + depth
+    mid_y = oy + depth
+
+    c.setFillColorRGB(*CREAM)
+    c.rect(0, 0, page_w, page_h, stroke=0, fill=1)
+    # Front panel: cover image + name band (bleed only on outer edges is
+    # approximated by drawing the image over the whole front panel).
+    if not (cover and _draw_image_cover(c, cover, front_x, mid_y,
+                                       CARD_W, CARD_H)):
+        c.setFillColorRGB(*TEAL)
+        c.rect(front_x, mid_y, CARD_W, CARD_H, stroke=0, fill=1)
+    band_h = 20 * MM
+    c.saveState()
+    c.setFillColorRGB(*TEAL)
+    if hasattr(c, 'setFillAlpha'):
+        c.setFillAlpha(0.92)
+    c.rect(front_x, mid_y, CARD_W, band_h, stroke=0, fill=1)
+    c.restoreState()
+    _draw_centered(c, deck_name, front_x + CARD_W / 2, mid_y + band_h / 2,
+                   CARD_W - 2 * SAFE, band_h - 2 * SAFE,
+                   start_size=14, color=(1, 1, 1))
+    # Back panel: name + description.
+    _draw_centered(c, deck_name, back_x + CARD_W / 2,
+                   mid_y + CARD_H - 16 * MM, CARD_W - 2 * SAFE, 18 * MM,
+                   start_size=13, color=TEAL)
+    if description:
+        _draw_centered(c, description, back_x + CARD_W / 2,
+                       mid_y + CARD_H / 2, CARD_W - 2 * SAFE, 45 * MM,
+                       font='Helvetica', start_size=9.5)
+    c.setFillColorRGB(*TEAL)
+    c.setFont('Helvetica', 8)
+    c.drawCentredString(back_x + CARD_W / 2, mid_y + 8 * MM,
+                        'relationalgames.com')
+    # Side panels: rotated deck name.
+    for side_x in (ox, ox + depth + CARD_W):
+        c.saveState()
+        c.translate(side_x + depth / 2, mid_y + CARD_H / 2)
+        c.rotate(90)
+        c.setFillColorRGB(*TEAL)
+        c.setFont('Helvetica-Bold', 10)
+        c.drawCentredString(0, -3.5, _txt(deck_name)[:48])
+        c.restoreState()
+    # Fold lines (dashed) + outer cut line.
+    c.saveState()
+    c.setStrokeColorRGB(0.55, 0.55, 0.55)
+    c.setLineWidth(0.4)
+    c.setDash(3, 3)
+    for x in (front_x, front_x + CARD_W, back_x):
+        c.line(x, mid_y, x, mid_y + CARD_H)
+    for y in (mid_y, mid_y + CARD_H):
+        c.line(front_x, y, front_x + CARD_W, y)
+    c.setDash()
+    c.setStrokeColorRGB(0.2, 0.2, 0.2)
+    c.rect(ox, mid_y, net_w, CARD_H, stroke=1, fill=0)
+    c.rect(front_x, oy, CARD_W, net_h, stroke=1, fill=0)
+    c.restoreState()
+    c.showPage()
+
+
+def build_deck_pdf(deck_name, description, cover_bytes, cards,
+                   marks=False, include_box=True):
+    """cards: list of {'text', 'image' (bytes or None),
+    'image_has_text_below' (bool)}. Returns PDF bytes."""
+    from reportlab.pdfgen import canvas
+    buf = io.BytesIO()
+    margin = 6 * MM if marks else 0
+    page = (PAGE_W + 2 * margin, PAGE_H + 2 * margin)
+    c = canvas.Canvas(buf, pagesize=page)
+    c.setTitle(_txt(deck_name) + ' - print')
+    for card in cards:
+        c.setPageSize(page)
+        _face(c, deck_name, card, margin, margin)
+        if marks:
+            _crop_marks(c, margin, margin)
+        c.showPage()
+        c.setPageSize(page)
+        _back(c, deck_name, cover_bytes, margin, margin)
+        if marks:
+            _crop_marks(c, margin, margin)
+        c.showPage()
+    if include_box:
+        _box_page(c, deck_name, description, cover_bytes, len(cards))
+    c.save()
+    return buf.getvalue()
+
+
+def _fetch_image(record):
+    """Image bytes from binary field, else from URL. None on any failure."""
+    import base64
+    raw = getattr(record, 'image', None)
+    if raw:
+        try:
+            return base64.b64decode(raw)
+        except Exception:
+            pass
+    url = getattr(record, 'url', None)
+    if url:
+        try:
+            import requests
+            resp = requests.get(url, timeout=10)
+            if resp.status_code == 200 and resp.content:
+                return resp.content
+        except Exception:
+            _logger.exception('print PDF: image fetch failed %s', url)
+    return None
+
+
+if http is not None:
+
+    class PrintPdfController(http.Controller):
+
+        @http.route('/my/deck/<int:deck_id>/print-pdf', type='http',
+                    auth='user', website=True)
+        def deck_print_pdf(self, deck_id, marks=None, **kwargs):
+            env = request.env
+            deck = env['carddecks.deck'].sudo().browse(deck_id)
+            if not deck.exists() or (
+                    deck.creator_user_id.id != env.user.id
+                    and not env.user.has_group('base.group_system')):
+                return request.redirect('/my/decks')
+            cards = env['carddecks.card'].sudo().search(
+                [('deck', '=', deck.id)], order='id')
+            data = [{
+                'text': card.cardText or '',
+                'image': _fetch_image(card),
+                'image_has_text_below': bool(card.image_has_text_below),
+            } for card in cards]
+            pdf = build_deck_pdf(deck.name or '', deck.description or '',
+                                 _fetch_image(deck), data,
+                                 marks=bool(marks))
+            filename = 'baralho-%d-grafica.pdf' % deck.id
+            return request.make_response(pdf, headers=[
+                ('Content-Type', 'application/pdf'),
+                ('Content-Disposition',
+                 'attachment; filename="%s"' % filename),
+            ])

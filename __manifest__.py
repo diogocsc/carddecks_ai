@@ -1,6 +1,7 @@
 {
     'name': 'Card Decks AI',
-    'version': '16.0.1.0.0',
+    'version': '16.0.1.1.0',
+    'external_dependencies': {'python': ['reportlab']},
     'summary': 'AI generation of decks, cards and card images for premium users',
     'category': 'Website',
     'depends': ['carddecks', 'carddecks_game_premium', 'subscription_plans'],

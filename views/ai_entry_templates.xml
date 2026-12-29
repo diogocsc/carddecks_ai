@@ -64,6 +64,11 @@
                         <i class="fa fa-picture-o me-1"></i>Gerar imagens para todas as cartas + capa (10 créditos/carta + 15)
                     </button>
                 </form>
+                <p class="mt-2 mb-0">
+                    <a t-attf-href="/my/deck/#{deck.id}/print-pdf" class="btn btn-outline-secondary btn-sm">
+                        <i class="fa fa-print me-1"></i><t t-if="not (request.context.get('lang') or '').startswith('en')">PDF para gráfica</t><t t-else="">Print-shop PDF</t>
+                    </a>
+                </p>
             </div>
         </xpath>
     </template>
