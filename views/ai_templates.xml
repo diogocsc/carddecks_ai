@@ -52,7 +52,7 @@
 
     <template id="credits_page" name="AI Credits">
         <t t-call="website.layout">
-            <t t-set="is_en" t-value="((request.env.user.lang if not request.env.user._is_public() else '') or request.context.get('lang') or request.env.context.get('lang') or '').startswith('en')"/>
+            <t t-set="is_en" t-value="(request.httprequest.path or '').startswith('/en/')"/>
             <div class="container my-5" style="max-width:640px">
                 <h1><t t-if="is_en">AI credits</t><t t-else="">Créditos de IA</t></h1>
                 <p>
