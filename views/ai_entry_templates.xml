@@ -154,13 +154,13 @@
          public + approved decks, or owner/admin; for-sale decks only
          owner/buyer/admin and premium decks only premium/owner/admin
          (others see a disabled icon). No credits. -->
-    <!-- Coloured PDF icon above the deck name (featured h4, grid h5),
-         cleaner than another full-width button below Listen. -->
+    <!-- Coloured PDF icon in the top corner of the card
+         (featured h4, grid h5 anchors; absolute over the card). -->
     <template id="deck_list_print_pdf_button" inherit_id="subscription_plans.deck_list_page" name="Deck list print PDF button">
         <xpath expr="//h4[hasclass('card-title')]" position="before">
             <t t-set="pdf_state" t-value="deck.pdf_download_state(user)"/>
             <t t-set="pdf_alt" t-value="deck.pdf_download_alt(request.context.get('lang'))"/>
-            <div t-if="pdf_state" class="text-end mb-1">
+            <div t-if="pdf_state" style="position:absolute;top:8px;right:8px;z-index:3;background:rgba(255,255,255,.92);border-radius:6px;padding:3px 4px;line-height:0;box-shadow:0 1px 4px rgba(0,0,0,.18)">
                 <a t-if="pdf_state == 'allowed'" t-attf-href="/deck/#{deck.id}/print-pdf" class="d-inline-block p-0" t-att-title="pdf_alt" t-att-aria-label="pdf_alt"><svg width="22" height="26" viewBox="0 0 24 28" role="img" aria-hidden="true"><path d="M4 1h11l5 5v21H4z" fill="#fff" stroke="#c0392b" stroke-width="1.6"/><path d="M15 1v5h5" fill="#f5b7b1" stroke="#c0392b" stroke-width="1.6"/><rect x="2.5" y="16" width="19" height="8" rx="1.5" fill="#c0392b"/><text x="12" y="22.2" text-anchor="middle" font-family="Arial,sans-serif" font-size="6.5" font-weight="bold" fill="#fff">PDF</text></svg></a>
                 <span t-else="" class="d-inline-block p-0" style="opacity:.45" aria-disabled="true" t-att-title="pdf_alt" t-att-aria-label="pdf_alt"><svg width="22" height="26" viewBox="0 0 24 28" role="img" aria-hidden="true"><path d="M4 1h11l5 5v21H4z" fill="#fff" stroke="#c0392b" stroke-width="1.6"/><path d="M15 1v5h5" fill="#f5b7b1" stroke="#c0392b" stroke-width="1.6"/><rect x="2.5" y="16" width="19" height="8" rx="1.5" fill="#c0392b"/><text x="12" y="22.2" text-anchor="middle" font-family="Arial,sans-serif" font-size="6.5" font-weight="bold" fill="#fff">PDF</text></svg></span>
             </div>
@@ -168,7 +168,7 @@
         <xpath expr="//h5[hasclass('card-title')]" position="before">
             <t t-set="pdf_state" t-value="deck.pdf_download_state(user)"/>
             <t t-set="pdf_alt" t-value="deck.pdf_download_alt(request.context.get('lang'))"/>
-            <div t-if="pdf_state" class="text-end mb-1">
+            <div t-if="pdf_state" style="position:absolute;top:8px;right:8px;z-index:3;background:rgba(255,255,255,.92);border-radius:6px;padding:3px 4px;line-height:0;box-shadow:0 1px 4px rgba(0,0,0,.18)">
                 <a t-if="pdf_state == 'allowed'" t-attf-href="/deck/#{deck.id}/print-pdf" class="d-inline-block p-0" t-att-title="pdf_alt" t-att-aria-label="pdf_alt"><svg width="22" height="26" viewBox="0 0 24 28" role="img" aria-hidden="true"><path d="M4 1h11l5 5v21H4z" fill="#fff" stroke="#c0392b" stroke-width="1.6"/><path d="M15 1v5h5" fill="#f5b7b1" stroke="#c0392b" stroke-width="1.6"/><rect x="2.5" y="16" width="19" height="8" rx="1.5" fill="#c0392b"/><text x="12" y="22.2" text-anchor="middle" font-family="Arial,sans-serif" font-size="6.5" font-weight="bold" fill="#fff">PDF</text></svg></a>
                 <span t-else="" class="d-inline-block p-0" style="opacity:.45" aria-disabled="true" t-att-title="pdf_alt" t-att-aria-label="pdf_alt"><svg width="22" height="26" viewBox="0 0 24 28" role="img" aria-hidden="true"><path d="M4 1h11l5 5v21H4z" fill="#fff" stroke="#c0392b" stroke-width="1.6"/><path d="M15 1v5h5" fill="#f5b7b1" stroke="#c0392b" stroke-width="1.6"/><rect x="2.5" y="16" width="19" height="8" rx="1.5" fill="#c0392b"/><text x="12" y="22.2" text-anchor="middle" font-family="Arial,sans-serif" font-size="6.5" font-weight="bold" fill="#fff">PDF</text></svg></span>
             </div>
