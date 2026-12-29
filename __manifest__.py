@@ -1,6 +1,6 @@
 {
     'name': 'Card Decks AI',
-    'version': '16.0.1.4.0',
+    'version': '16.0.1.5.0',
     'external_dependencies': {'python': ['reportlab']},
     'summary': 'AI generation of decks, cards and card images for premium users',
     'category': 'Website',
@@ -12,6 +12,7 @@
         'views/ai_templates.xml',
         'views/res_config_settings_views.xml',
         'views/ai_entry_templates.xml',
+        'views/ai_badge_templates.xml',
         'data/ai_cron.xml',
     ],
     'installable': True,

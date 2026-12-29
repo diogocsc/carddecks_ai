@@ -75,6 +75,7 @@
         <t t-call="website.layout">
             <div class="container my-5" style="max-width:640px">
                 <h1 t-esc="deck.name"/>
+                <p><t t-call="carddecks_ai.ai_badge_deck"/></p>
                 <p>Ouvir as cartas em playlist, com pausa entre cada uma.</p>
                 <label>Pausa (segundos):
                     <input id="pause" type="number" min="0" max="600"
@@ -89,6 +90,7 @@
                 <ol id="list">
                     <li t-foreach="cards" t-as="card" t-att-data-text="card.cardText">
                         <span t-esc="card.cardText"/>
+                        <t t-call="carddecks_ai.ai_badge_card"/>
                     </li>
                 </ol>
                 <script>

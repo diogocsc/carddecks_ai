@@ -52,10 +52,12 @@ class AiController(http.Controller):
                 'description': data.get('description') or '',
                 'creator_user_id': env.user.id,
                 'is_public': False,
+                'ai_generated': True,
             })
             Card = env['carddecks.card'].sudo()
             for card_text in data.get('cards', [])[:count]:
-                Card.create({'deck': deck.id, 'cardText': card_text})
+                Card.create({'deck': deck.id, 'cardText': card_text,
+                             'ai_generated': True})
             generation.write({'state': 'done', 'deck_id': deck.id,
                               'provider': env['carddecks.ai.provider'].text_provider()})
             if with_images:
@@ -102,7 +104,8 @@ class AiController(http.Controller):
             data = json.loads(text[text.index('{'):text.rindex('}') + 1])
             Card = env['carddecks.card'].sudo()
             for card_text in data.get('cards', [])[:count]:
-                Card.create({'deck': deck.id, 'cardText': card_text})
+                Card.create({'deck': deck.id, 'cardText': card_text,
+                             'ai_generated': True})
             generation.write({'state': 'done',
                               'provider': env['carddecks.ai.provider'].text_provider()})
         except Exception as e:
@@ -115,12 +118,14 @@ class AiController(http.Controller):
         return request.redirect('/my/deck/%d/edit' % deck.id)
 
 
-    def _generate_image_for(self, deck, kind, credits, prompt, apply):
+    def _generate_image_for(self, deck, kind, credits, prompt, apply,
+                            card=None):
         env = getattr(self, '_env', None) or request.env
         account = env['carddecks.ai.credit.account'].get_or_create(env.user)
         generation = env['carddecks.ai.generation'].sudo().create({
             'user_id': env.user.id, 'kind': kind, 'credits': credits,
-            'prompt': prompt[:500], 'state': 'running', 'deck_id': deck.id})
+            'prompt': prompt[:500], 'state': 'running', 'deck_id': deck.id,
+            'card_id': card.id if card else False})
         self._last_error = ''
         debited = False
         applied = False
@@ -166,10 +171,10 @@ class AiController(http.Controller):
         def apply(img):
             url = env['carddecks.ai.provider'].upload_image_to_github(
                 'decks/%d/cover-%d.png' % (deck.id, int(__import__('time').time())), img)
+            vals = {'image': img, 'ai_cover_generated': True}
             if url:
-                deck.write({'url': url, 'image': img})
-            else:
-                deck.write({'image': img})
+                vals['url'] = url
+            deck.write(vals)
         self._generate_image_for(deck, 'cover', 15, prompt, apply)
         return self._edit_redirect(deck)
 
@@ -190,11 +195,13 @@ class AiController(http.Controller):
         def apply(img):
             url = env['carddecks.ai.provider'].upload_image_to_github(
                 'decks/%d/card-%d-%d.png' % (deck.id, card.id, int(__import__('time').time())), img)
-            vals = {'image': img, 'image_has_text_below': True}
+            vals = {'image': img, 'image_has_text_below': True,
+                        'ai_image_generated': True}
             if url:
                 vals['url'] = url
             card.write(vals)
-        self._generate_image_for(deck, 'card_image', 10, prompt, apply)
+        self._generate_image_for(deck, 'card_image', 10, prompt, apply,
+                                     card=card)
         return self._edit_redirect(deck)
 
 
@@ -215,18 +222,23 @@ class AiController(http.Controller):
         def apply_cover(img):
             url = env['carddecks.ai.provider'].upload_image_to_github(
                 'decks/%d/cover-%d.png' % (deck.id, int(__import__('time').time())), img)
-            deck.write({'url': url, 'image': img} if url else {'image': img})
+            vals = {'image': img, 'ai_cover_generated': True}
+            if url:
+                vals['url'] = url
+            deck.write(vals)
         self._generate_image_for(deck, 'cover', 15, cover_prompt, apply_cover)
         for card in cards:
             def apply(img, card=card):
                 url = env['carddecks.ai.provider'].upload_image_to_github(
                     'decks/%d/card-%d-%d.png' % (deck.id, card.id, int(__import__('time').time())), img)
-                vals = {'image': img, 'image_has_text_below': True}
+                vals = {'image': img, 'image_has_text_below': True,
+                        'ai_image_generated': True}
                 if url:
                     vals['url'] = url
                 card.write(vals)
             self._generate_image_for(
-                deck, 'card_image', 10, self._card_image_prompt(card), apply)
+                deck, 'card_image', 10, self._card_image_prompt(card), apply,
+                card=card)
 
     @http.route('/ai/generate/all-images/<int:deck_id>', type='http',
                 auth='user', website=True, methods=['POST'], csrf=True)

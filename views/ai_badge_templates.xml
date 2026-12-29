@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Discreet AI badge. Expects `deck` (ai_badge_deck) or `card`
+         (ai_badge_card) in context. IA in PT, AI in EN. -->
+    <template id="ai_badge_deck" name="AI badge (deck)">
+        <t t-set="en" t-value="(request.context.get('lang') or '').startswith('en')"/>
+        <span t-if="deck and (deck.ai_generated or deck.ai_cover_generated)"
+              class="ai-badge"
+              style="display:inline-block;padding:2px 9px;border:1px solid #075F63;color:#075F63;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.08em;background:rgba(7,95,99,.06);vertical-align:middle"
+              t-att-title="('Created with AI' if deck.ai_generated else 'Cover created with AI') if en else ('Criado com IA' if deck.ai_generated else 'Capa criada com IA')">
+            <i class="fa fa-magic me-1"/><t t-if="en">AI</t><t t-else="">IA</t>
+        </span>
+    </template>
+
+    <template id="ai_badge_card" name="AI badge (card)">
+        <t t-set="en" t-value="(request.context.get('lang') or '').startswith('en')"/>
+        <span t-if="card and (card.ai_generated or card.ai_image_generated)"
+              class="ai-badge"
+              style="display:inline-block;padding:2px 9px;border:1px solid #075F63;color:#075F63;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.08em;background:rgba(7,95,99,.06);vertical-align:middle"
+              t-att-title="(('Created with AI' if card.ai_generated and card.ai_image_generated else 'Card created with AI' if card.ai_generated else 'Image created with AI') if en else ('Criado com IA' if card.ai_generated and card.ai_image_generated else 'Carta criada com IA' if card.ai_generated else 'Imagem criada com IA'))">
+            <i class="fa fa-magic me-1"/><t t-if="en">AI</t><t t-else="">IA</t>
+        </span>
+    </template>
+
+    <!-- Listing: featured (h4) + grid (h5), after the deck title -->
+    <template id="deck_list_ai_badge" inherit_id="subscription_plans.deck_list_page"
+              name="Deck list AI badge" priority="32">
+        <xpath expr="//div[hasclass('featured-deck-card')]//h4[hasclass('card-title')]" position="after">
+            <div class="mb-2"><t t-call="carddecks_ai.ai_badge_deck"/></div>
+        </xpath>
+        <xpath expr="//div[hasclass('subscription-card')]//h5[hasclass('card-title')]" position="after">
+            <div class="mb-2"><t t-call="carddecks_ai.ai_badge_deck"/></div>
+        </xpath>
+    </template>
+
+    <!-- Deck card component -->
+    <template id="deck_card_ai_badge" inherit_id="subscription_plans.deck_card"
+              name="Deck card AI badge" priority="32">
+        <xpath expr="//h5[hasclass('card-title')]" position="after">
+            <div class="mb-2"><t t-call="carddecks_ai.ai_badge_deck"/></div>
+        </xpath>
+    </template>
+
+    <!-- Deck page: badge + precise notes, and badge on preview cards -->
+    <template id="deck_detail_ai_badge" inherit_id="subscription_plans.deck_detail_page"
+              name="Deck detail AI badge" priority="32">
+        <xpath expr="//div[hasclass('card-header')]//div[hasclass('mt-2')]" position="inside">
+            <t t-set="en" t-value="(request.context.get('lang') or '').startswith('en')"/>
+            <t t-call="carddecks_ai.ai_badge_deck"/>
+            <div t-if="deck.ai_cover_generated and not deck.ai_generated"
+                 class="small text-muted mt-1">
+                <t t-if="en">Cover created with AI</t>
+                <t t-else="">Capa criada com IA</t>
+            </div>
+            <div t-if="deck.ai_cards_count and not deck.ai_generated"
+                 class="small text-muted mt-1">
+                <t t-if="en">Contains <t t-esc="deck.ai_cards_count"/> card(s) created with AI</t>
+                <t t-else="">Contém <t t-esc="deck.ai_cards_count"/> carta(s) criada(s) com IA</t>
+            </div>
+        </xpath>
+        <xpath expr="//div[hasclass('preview-card-wrap')]" position="inside">
+            <div class="text-center mt-1"><t t-call="carddecks_ai.ai_badge_card"/></div>
+        </xpath>
+    </template>
+
+    <!-- Game: deck badge + current card badge under the deck name -->
+    <template id="game_ai_badge" inherit_id="carddecks_game.game_template"
+              name="Game AI badge" priority="32">
+        <xpath expr="//div[hasclass('deck-name')]" position="after">
+            <t t-set="deck" t-value="game.deck"/>
+            <t t-set="card" t-value="game.currentCard"/>
+            <div t-if="deck.ai_generated or deck.ai_cover_generated or (card and (card.ai_generated or card.ai_image_generated))"
+                 class="text-center mb-2">
+                <t t-call="carddecks_ai.ai_badge_deck"/>
+                <t t-call="carddecks_ai.ai_badge_card"/>
+            </div>
+        </xpath>
+    </template>
+
+    <!-- Deck edit (owner): badge on each card row -->
+    <template id="edit_deck_ai_badge" inherit_id="carddecks_game_premium.deck_edit_page"
+              name="Edit deck AI badge" priority="32">
+        <xpath expr="//div[hasclass('deck-card-actions')]" position="inside">
+            <t t-call="carddecks_ai.ai_badge_card"/>
+        </xpath>
+    </template>
+
+    <!-- Backend: flags on the deck form/tree + backfill button -->
+    <record id="view_deck_form_ai_flags" model="ir.ui.view">
+        <field name="name">carddecks.deck.form.ai.flags</field>
+        <field name="model">carddecks.deck</field>
+        <field name="inherit_id" ref="subscription_plans.view_deck_form_subscription"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='subscription_group']" position="after">
+                <group string="AI" name="ai_group">
+                    <field name="ai_generated"/>
+                    <field name="ai_cover_generated"/>
+                    <field name="ai_cards_count" readonly="1"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_deck_tree_ai_flags" model="ir.ui.view">
+        <field name="name">carddecks.deck.tree.ai.flags</field>
+        <field name="model">carddecks.deck</field>
+        <field name="inherit_id" ref="subscription_plans.view_deck_tree_subscription"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='deck_type']" position="after">
+                <field name="ai_generated" optional="show"/>
+                <field name="ai_cover_generated" optional="hide"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_ai_generation_tree_backfill" model="ir.ui.view">
+        <field name="name">carddecks.ai.generation.tree.backfill</field>
+        <field name="model">carddecks.ai.generation</field>
+        <field name="inherit_id" ref="carddecks_ai.view_ai_generation_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//tree" position="inside">
+                <header>
+                    <button name="action_backfill_ai_flags" type="object"
+                            string="Backfill AI flags"
+                            groups="base.group_system"
+                            help="Mark decks/cards created with AI from this log and the known AI decks. Safe to run repeatedly."/>
+                </header>
+                <field name="card_id" optional="hide"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
