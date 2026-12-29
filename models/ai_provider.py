@@ -123,7 +123,30 @@ class AiProvider(models.AbstractModel):
                 url, headers=dict(headers,
                                   **{'Content-Type': 'application/json'}),
                 json={'prompt': prompt, 'steps': 4}, timeout=120)
-        resp.raise_for_status()
+        if resp.status_code == 429:
+            detail = ''
+            try:
+                errors = (resp.json() or {}).get('errors') or []
+                detail = '; '.join(
+                    '%s (code %s)' % (e.get('message'), e.get('code'))
+                    for e in errors if isinstance(e, dict))
+            except Exception:
+                detail = (resp.text or '')[:200]
+            _logger.warning('Cloudflare 429: %s | Retry-After: %s',
+                            detail, resp.headers.get('Retry-After'))
+            lang = self.env.context.get('lang') or ''
+            if lang.startswith('en'):
+                raise UserError(
+                    'Daily image limit reached. Please try again tomorrow '
+                    '(resets at 00:00 UTC). Your credits were refunded. '
+                    'Cloudflare said: %s' % (detail or '429 Too Many Requests'))
+            raise UserError(
+                'Limite diário de imagens atingido. Tenta amanhã '
+                '(repõe às 00:00 UTC). Os créditos foram repostos. '
+                'A Cloudflare disse: %s' % (detail or '429 Too Many Requests'))
+        if resp.status_code >= 400:
+            raise UserError('Cloudflare image error %s: %s'
+                            % (resp.status_code, (resp.text or '')[:300]))
         if resp.headers.get('Content-Type', '').startswith('image/'):
             return base64.b64encode(resp.content).decode()
         data = resp.json()
