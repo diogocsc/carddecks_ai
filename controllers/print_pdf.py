@@ -578,8 +578,8 @@ if http is not None:
             """Same visibility as the /decks listing
             (carddecks.deck.get_accessible_decks): public + approved
             (legacy decks with no approval_status count as approved).
-            Includes premium decks. For-sale decks are the exception
-            (see _can_export): only owner, buyer or admin.
+            Premium and for-sale decks are the exceptions
+            (see _can_export).
             Private/unapproved decks stay owner/admin only."""
             return bool(deck.is_public) and (
                 not deck.approval_status
@@ -610,6 +610,23 @@ if http is not None:
                 _logger.exception('print PDF: entitlement check failed')
                 return False
 
+        @staticmethod
+        def _is_premium_deck(deck):
+            return bool(
+                getattr(deck, 'deck_type', False) == 'premium'
+                or getattr(deck, 'listing_status', False)
+                == 'listed_premium')
+
+        @staticmethod
+        def _user_is_premium(deck, user):
+            try:
+                plan = deck.env['user.subscription'].sudo(
+                ).get_effective_plan_type(user.id)
+            except Exception:
+                _logger.exception('print PDF: premium check failed')
+                return False
+            return plan == 'premium'
+
         @classmethod
         def _can_export(cls, deck, user):
             if (deck.creator_user_id.id == user.id
@@ -618,7 +635,12 @@ if http is not None:
             if cls._is_for_sale(deck):
                 # For-sale decks: only buyers may export the PDF.
                 return cls._has_entitlement(deck, user)
-            return cls._visible_to_registered(deck)
+            if not cls._visible_to_registered(deck):
+                return False
+            if cls._is_premium_deck(deck):
+                # Premium decks: only active premium users.
+                return cls._user_is_premium(deck, user)
+            return True
 
         @http.route(['/deck/<int:deck_id>/print-pdf',
                      '/my/deck/<int:deck_id>/print-pdf'], type='http',
