@@ -15,6 +15,7 @@ the shop explicitly asks). Text uses Helvetica (built-in, latin-1).
 """
 import io
 import logging
+import os
 
 _logger = logging.getLogger(__name__)
 
@@ -102,6 +103,47 @@ def _draw_image_cover(c, image_bytes, x, y, w, h):
         return False
 
 
+_LOGO_CACHE = []
+
+
+def _logo_bytes():
+    """Relational Games logo bundled with the module (card-back/box
+    fallback when a deck has no cover). None if the asset is missing."""
+    if not _LOGO_CACHE:
+        base = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            '..', 'static', 'img',
+                            'relational-games-logo.png')
+        data = None
+        try:
+            with open(base, 'rb') as fh:
+                data = fh.read()
+        except Exception:
+            try:  # repo stores it base64-encoded (text-only push tooling)
+                import base64
+                with open(base + '.b64', 'rb') as fh:
+                    data = base64.b64decode(fh.read())
+            except Exception:
+                _logger.exception('print PDF: logo asset missing %s', base)
+        _LOGO_CACHE.append(data)
+    return _LOGO_CACHE[0]
+
+
+def _draw_image_contain(c, image_bytes, x, y, w, h):
+    """Draw image fitted inside (x, y, w, h), keeping transparency."""
+    try:
+        from reportlab.lib.utils import ImageReader
+        reader = ImageReader(io.BytesIO(image_bytes))
+        iw, ih = reader.getSize()
+        scale = min(w / iw, h / ih)
+        dw, dh = iw * scale, ih * scale
+        c.drawImage(reader, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh,
+                    mask='auto')
+        return True
+    except Exception:
+        _logger.exception('print PDF: could not draw logo')
+        return False
+
+
 def _crop_marks(c, ox, oy):
     """Crop marks at trim corners, in the margin outside the bleed."""
     c.saveState()
@@ -180,19 +222,25 @@ def _back(c, deck_name, cover, ox, oy):
                        CARD_W - 2 * SAFE, band_h - 2 * SAFE,
                        start_size=14, color=(1, 1, 1))
     else:
-        c.setFillColorRGB(*TEAL)
+        # No cover/back image: Relational Games logo on cream.
+        c.setFillColorRGB(*CREAM)
         c.rect(ox, oy, PAGE_W, PAGE_H, stroke=0, fill=1)
         inset = BLEED + SAFE
-        c.setStrokeColorRGB(*CREAM)
-        c.setLineWidth(1.2)
-        c.roundRect(ox + inset, oy + inset, PAGE_W - 2 * inset,
-                    PAGE_H - 2 * inset, 4 * MM, stroke=1, fill=0)
-        _draw_centered(c, deck_name, ox + PAGE_W / 2, oy + PAGE_H / 2 + 4 * MM,
-                       CARD_W - 2 * SAFE - 4 * MM, 40 * MM,
-                       start_size=17, color=CREAM)
-        c.setFillColorRGB(*CREAM)
+        logo = _logo_bytes()
+        if logo and _draw_image_contain(
+                c, logo, ox + inset, oy + PAGE_H * 0.30,
+                PAGE_W - 2 * inset, PAGE_H * 0.62):
+            _draw_centered(c, deck_name, ox + PAGE_W / 2,
+                           oy + PAGE_H * 0.17, CARD_W - 2 * SAFE, 18 * MM,
+                           start_size=15, color=TEAL)
+        else:
+            _draw_centered(c, deck_name, ox + PAGE_W / 2,
+                           oy + PAGE_H / 2 + 4 * MM,
+                           CARD_W - 2 * SAFE - 4 * MM, 40 * MM,
+                           start_size=17, color=TEAL)
+        c.setFillColorRGB(*TEAL)
         c.setFont('Helvetica', 8)
-        c.drawCentredString(ox + PAGE_W / 2, oy + inset + 7 * MM,
+        c.drawCentredString(ox + PAGE_W / 2, oy + inset + 2 * MM,
                             'relationalgames.com')
 
 
@@ -215,8 +263,14 @@ def _box_page(c, deck_name, description, cover, n_cards):
     # approximated by drawing the image over the whole front panel).
     if not (cover and _draw_image_cover(c, cover, front_x, mid_y,
                                        CARD_W, CARD_H)):
-        c.setFillColorRGB(*TEAL)
+        # No cover: Relational Games logo on cream (name band below).
+        c.setFillColorRGB(*CREAM)
         c.rect(front_x, mid_y, CARD_W, CARD_H, stroke=0, fill=1)
+        logo = _logo_bytes()
+        if logo:
+            _draw_image_contain(c, logo, front_x + SAFE,
+                                mid_y + 24 * MM, CARD_W - 2 * SAFE,
+                                CARD_H - 30 * MM)
     band_h = 20 * MM
     c.saveState()
     c.setFillColorRGB(*TEAL)
