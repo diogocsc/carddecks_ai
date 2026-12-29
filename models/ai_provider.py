@@ -186,14 +186,64 @@ class AiProvider(models.AbstractModel):
         return ('https://raw.githubusercontent.com/%s/main/%s' % (repo, path))
 
 
+    # FLUX.2 klein 4B measured ~52 neurons/image; Workers Paid
+    # includes 10,000 neurons/day (UTC), overage is billed.
+    CF_NEURONS_PER_IMAGE = 52
+    CF_INCLUDED_NEURONS_DAY = 10000
+
     def cloudflare_neurons_today(self):
-        """Estimated neurons used today (UTC): ~58 per FLUX image."""
+        """Estimated neurons used today (UTC) from generation log."""
         from datetime import datetime, time
         start = datetime.combine(datetime.utcnow().date(), time.min)
         count = self.env['carddecks.ai.generation'].sudo().search_count([
             ('provider', '=', 'cloudflare'), ('state', '=', 'done'),
             ('create_date', '>=', start.strftime('%Y-%m-%d %H:%M:%S'))])
-        used = count * 104
+        used = count * self.CF_NEURONS_PER_IMAGE
+        left = max(0, self.CF_INCLUDED_NEURONS_DAY - used)
         return {'images_today': count, 'neurons_used_est': used,
-                'neurons_left_est': max(0, 10000 - used),
-                'images_left_est': max(0, (10000 - used) // 104)}
+                'neurons_left_est': left,
+                'images_left_est': left // self.CF_NEURONS_PER_IMAGE,
+                'over_included': used >= self.CF_INCLUDED_NEURONS_DAY}
+
+    def cloudflare_cost_notice(self):
+        """If today's estimate passed the included neurons, warn the
+        user (PT/EN) and email admins once per day. Returns notice."""
+        if self.image_provider() != 'cloudflare':
+            return ''
+        cf = self.cloudflare_neurons_today()
+        if not cf['over_included']:
+            return ''
+        lang = (self.env.context.get('lang') or '')
+        notice = (
+            'Note: today\'s included image-generation allowance is '
+            'used up, so generating images now has a cost for the '
+            'platform. You can keep generating with your credits — '
+            'thank you for using them thoughtfully.'
+            if lang.startswith('en') else
+            'Nota: a quota diária incluída de geração de imagens já '
+            'foi usada, por isso gerar imagens agora tem custo para '
+            'a plataforma. Podes continuar a gerar com os teus '
+            'créditos — obrigado por os usares com ponderação.')
+        # Admin email once per UTC day.
+        from datetime import datetime
+        today = datetime.utcnow().date().isoformat()
+        ICP = self.env['ir.config_parameter'].sudo()
+        if ICP.get_param('carddecks_ai.cf_overage_email_date') != today:
+            ICP.set_param('carddecks_ai.cf_overage_email_date', today)
+            admins = self.env.ref('base.group_system').sudo().users
+            emails = [u.email for u in admins if u.email]
+            if emails:
+                self.env['mail.mail'].sudo().create({
+                    'subject': 'Relational Games: Cloudflare image '
+                               'allowance exceeded today',
+                    'body_html': '<p>Estimated Cloudflare neurons today: '
+                                 '%s (included: %s), from %s images. '
+                                 'Further image generation today is '
+                                 'billed as overage. Users are being '
+                                 'shown a transparency notice.</p>'
+                                 % (cf['neurons_used_est'],
+                                    self.CF_INCLUDED_NEURONS_DAY,
+                                    cf['images_today']),
+                    'email_to': ','.join(emails),
+                }).send()
+        return notice

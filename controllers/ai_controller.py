@@ -150,6 +150,7 @@ class AiController(http.Controller):
             'prompt': prompt[:500], 'state': 'running', 'deck_id': deck.id,
             'card_id': card.id if card else False})
         self._last_error = ''
+        self._cost_notice = ''
         debited = False
         applied = False
         try:
@@ -160,6 +161,11 @@ class AiController(http.Controller):
             applied = True
             generation.write({'state': 'done',
                               'provider': env['carddecks.ai.provider'].image_provider()})
+            try:
+                self._cost_notice = env[
+                    'carddecks.ai.provider'].cloudflare_cost_notice()
+            except Exception:
+                _logger.exception('Cloudflare cost notice failed')
             if getattr(self, '_env', None):
                 env.cr.commit()
         except Exception as e:
@@ -287,6 +293,11 @@ class AiController(http.Controller):
             from urllib.parse import quote
             return request.redirect(
                 '/my/deck/%d/edit?ai_error=%s' % (deck.id, quote(error[:300])))
+        notice = getattr(self, '_cost_notice', '')
+        if notice:
+            from urllib.parse import quote
+            return request.redirect(
+                '/my/deck/%d/edit?ai_notice=%s' % (deck.id, quote(notice)))
         return request.redirect('/my/deck/%d/edit' % deck.id)
 
 
