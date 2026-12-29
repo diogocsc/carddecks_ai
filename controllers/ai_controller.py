@@ -101,7 +101,8 @@ class AiController(http.Controller):
     def generate_more_cards(self, deck_id, count='12', tone='mixed', lang='pt', **kwargs):
         env = request.env
         deck = env['carddecks.deck'].sudo().browse(deck_id)
-        if not deck.exists() or deck.creator_user_id.id != env.user.id:
+        if not deck.exists() or (deck.creator_user_id.id != env.user.id
+                and not env.user.has_group('base.group_system')):
             return request.redirect('/my/decks')
         count = int(count) if str(count).isdigit() else 12
         credits = CREDITS_PER_DECK.get(count, 10)
@@ -184,7 +185,8 @@ class AiController(http.Controller):
     def generate_cover(self, deck_id, **kwargs):
         env = request.env
         deck = env['carddecks.deck'].sudo().browse(deck_id)
-        if not deck.exists() or deck.creator_user_id.id != env.user.id:
+        if not deck.exists() or (deck.creator_user_id.id != env.user.id
+                and not env.user.has_group('base.group_system')):
             return request.redirect('/my/decks')
         prompt = ('Warm flat editorial illustration, square deck cover, absolutely no text, no letters, no words, no typography, no signage, '
                   'cream background, red turquoise periwinkle gold palette, '
@@ -208,7 +210,8 @@ class AiController(http.Controller):
         deck = env['carddecks.deck'].sudo().browse(deck_id)
         card = env['carddecks.card'].sudo().browse(card_id)
         if (not deck.exists() or not card.exists()
-                or deck.creator_user_id.id != env.user.id
+                or (deck.creator_user_id.id != env.user.id
+                    and not env.user.has_group('base.group_system'))
                 or card.deck.id != deck.id):
             return request.redirect('/my/decks')
         prompt = ('Warm flat editorial illustration, square, absolutely no text, no letters, no words, no typography, no signage, cream '
@@ -267,7 +270,8 @@ class AiController(http.Controller):
     def generate_all_images(self, deck_id, **kwargs):
         env = request.env
         deck = env['carddecks.deck'].sudo().browse(deck_id)
-        if not deck.exists() or deck.creator_user_id.id != env.user.id:
+        if not deck.exists() or (deck.creator_user_id.id != env.user.id
+                and not env.user.has_group('base.group_system')):
             return request.redirect('/my/decks')
         self._run_background(deck.id, request.env.user.id,
                              lambda ctrl, d: ctrl._generate_all_images(d))
