@@ -5,3 +5,4 @@ from . import res_config_settings
 from . import audio_playlist
 from . import deck_card_back
 from . import ai_flags
+from . import pdf_download

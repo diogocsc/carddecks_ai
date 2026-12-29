@@ -617,6 +617,22 @@ if http is not None:
             pdf = build_deck_pdf(deck.name or '', deck.description or '',
                                  _fetch_image(deck), data,
                                  marks=bool(marks), back_bytes=back)
+            # Log the successful export (owner/admin included).
+            # Refused attempts never reach here. A logging failure
+            # must not break the download itself.
+            try:
+                _lang = getattr(request, 'lang', None)
+                env['carddecks.pdf.download'].sudo().create({
+                    'user_id': env.user.id,
+                    'deck_id': deck.id,
+                    'deck_name': deck.name or '',
+                    'lang': getattr(_lang, 'code', None)
+                    or env.context.get('lang') or '',
+                    'with_crop_marks': bool(marks),
+                    'card_count': len(cards),
+                })
+            except Exception:
+                _logger.exception('print PDF: download log failed')
             filename = 'baralho-%d-grafica.pdf' % deck.id
             return request.make_response(pdf, headers=[
                 ('Content-Type', 'application/pdf'),

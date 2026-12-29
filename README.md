@@ -45,3 +45,7 @@ free of credits. Private/unapproved decks: owner/admin only.
 Visitors are redirected to login and back to the PDF. Entry points:
 PDF icon on each listing card (featured + grid), button on the deck
 page, My Decks and the deck editor.
+Every successful export is logged (user, deck, date/time, language,
+crop marks, card count; owner/admin included, refused attempts not
+logged) in Card Decks AI > PDF Downloads, admin only, with
+user/deck/date filters and grouping.
