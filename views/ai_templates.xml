@@ -52,7 +52,7 @@
 
     <template id="credits_page" name="AI Credits">
         <t t-call="website.layout">
-            <t t-set="is_en" t-value="(request.httprequest.path or '').startswith('/en/')"/>
+            <t t-set="is_en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
             <div class="container my-5 ai-credits-page" style="max-width:640px">
                 <!-- game_styles.css sets .card{width:400px;height:500px} globally; undo here -->
                 <style>.ai-credits-page .card{height:auto!important;width:auto!important;min-height:0!important;max-width:none!important}</style>

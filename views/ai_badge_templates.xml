@@ -3,7 +3,7 @@
     <!-- Discreet AI badge. Expects `deck` (ai_badge_deck) or `card`
          (ai_badge_card) in context. IA in PT, AI in EN. -->
     <template id="ai_badge_deck" name="AI badge (deck)">
-        <t t-set="en" t-value="(request.httprequest.path or '').startswith('/en/')"/>
+        <t t-set="en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
         <span t-if="deck and (deck.ai_generated or deck.ai_cover_generated)"
               class="ai-badge"
               style="display:inline-block;padding:2px 9px;border:1px solid #075F63;color:#075F63;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.08em;background:rgba(7,95,99,.06);vertical-align:middle"
@@ -13,7 +13,7 @@
     </template>
 
     <template id="ai_badge_card" name="AI badge (card)">
-        <t t-set="en" t-value="(request.httprequest.path or '').startswith('/en/')"/>
+        <t t-set="en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
         <span t-if="card and (card.ai_generated or card.ai_image_generated)"
               class="ai-badge"
               style="display:inline-block;padding:2px 9px;border:1px solid #075F63;color:#075F63;border-radius:999px;font-size:11px;font-weight:600;letter-spacing:.08em;background:rgba(7,95,99,.06);vertical-align:middle"
@@ -45,7 +45,7 @@
     <template id="deck_detail_ai_badge" inherit_id="subscription_plans.deck_detail_page"
               name="Deck detail AI badge" priority="32">
         <xpath expr="//div[hasclass('card-header')]//div[hasclass('mt-2')]" position="inside">
-            <t t-set="en" t-value="(request.httprequest.path or '').startswith('/en/')"/>
+            <t t-set="en" t-value="((request.context.get('lang') or '').startswith('en'))"/>
             <t t-call="carddecks_ai.ai_badge_deck"/>
             <!-- Explicit notes, also on fully-AI decks (previously
                  suppressed when ai_generated, so nothing showed). -->

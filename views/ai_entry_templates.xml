@@ -3,7 +3,7 @@
     <template id="my_decks_ai_button" inherit_id="carddecks_game_premium.my_decks_page" name="My Decks AI button">
         <xpath expr="//a[@href='/my/deck/new']" position="after">
             <a href="/ai/generate" class="btn btn-primary">
-                <i class="fa fa-magic me-1"></i><t t-if="not (request.httprequest.path or '').startswith('/en/')">Gerar com IA</t><t t-else="">Generate with AI</t>
+                <i class="fa fa-magic me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Gerar com IA</t><t t-else="">Generate with AI</t>
             </a>
         </xpath>
     </template>
@@ -11,7 +11,7 @@
         <xpath expr="//h1[contains(.,'Create Deck')]" position="after">
             <p t-if="mode == 'create'">
                 <a href="/ai/generate" class="btn btn-outline-primary btn-sm">
-                    <i class="fa fa-magic me-1"></i><t t-if="not (request.httprequest.path or '').startswith('/en/')">Ou gera o baralho com IA</t><t t-else="">Or generate the deck with AI</t>
+                    <i class="fa fa-magic me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Ou gera o baralho com IA</t><t t-else="">Or generate the deck with AI</t>
                 </a>
             </p>
         </xpath>
@@ -25,7 +25,7 @@
                     <span t-esc="request.params.get('ai_error')"/>
                     <a href="/ai/credits" class="alert-link ms-2">Comprar créditos</a>
                 </div>
-                <h2 class="h6"><i class="fa fa-magic me-1"></i><t t-if="not (request.httprequest.path or '').startswith('/en/')">Gerar mais cartas com IA</t><t t-else="">Generate more cards with AI</t></h2>
+                <h2 class="h6"><i class="fa fa-magic me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Gerar mais cartas com IA</t><t t-else="">Generate more cards with AI</t></h2>
                 <form t-attf-action="/ai/generate/cards/#{deck.id}" method="post" class="row g-2 align-items-end">
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                     <div class="col-auto">
@@ -66,15 +66,15 @@
                 </form>
                 <p class="mt-2 mb-0">
                     <a t-attf-href="/my/deck/#{deck.id}/print-pdf" class="btn btn-outline-secondary btn-sm">
-                        <i class="fa fa-print me-1"></i><t t-if="not (request.httprequest.path or '').startswith('/en/')">PDF para gráfica</t><t t-else="">Print-shop PDF</t>
+                        <i class="fa fa-print me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">PDF para gráfica</t><t t-else="">Print-shop PDF</t>
                     </a>
                 </p>
-                <h2 class="h6 mt-3"><i class="fa fa-clone me-1"></i><t t-if="not (request.httprequest.path or '').startswith('/en/')">Verso das cartas</t><t t-else="">Card back</t></h2>
+                <h2 class="h6 mt-3"><i class="fa fa-clone me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Verso das cartas</t><t t-else="">Card back</t></h2>
                 <form t-attf-action="/my/deck/#{deck.id}/card-back" method="post" enctype="multipart/form-data">
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                     <div class="form-check">
                         <input type="checkbox" class="form-check-input" id="card_back_use_cover" name="card_back_use_cover" t-att-checked="'checked' if deck.card_back_use_cover else None"/>
-                        <label class="form-check-label" for="card_back_use_cover"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Usar a capa como verso</t><t t-else="">Use the cover as card back</t></label>
+                        <label class="form-check-label" for="card_back_use_cover"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Usar a capa como verso</t><t t-else="">Use the cover as card back</t></label>
                     </div>
                     <div class="row g-2 mt-1">
                         <div class="col-auto">
@@ -84,7 +84,7 @@
                             <input type="file" class="form-control form-control-sm" name="card_back_file" accept="image/*"/>
                         </div>
                         <div class="col-auto">
-                            <button type="submit" class="btn btn-outline-primary btn-sm"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Guardar verso</t><t t-else="">Save card back</t></button>
+                            <button type="submit" class="btn btn-outline-primary btn-sm"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Guardar verso</t><t t-else="">Save card back</t></button>
                         </div>
                     </div>
                     <img t-if="deck.card_back_url" t-att-src="deck.card_back_url" style="width:56px;height:78px;object-fit:cover;border-radius:6px" class="mt-2" loading="lazy"/>
@@ -138,12 +138,12 @@
         </xpath>
         <xpath expr="//a[contains(@t-att-href,'/play')]" position="after">
             <a t-attf-href="/deck/#{deck.id}/audio" class="btn btn-outline-primary w-100" style="white-space:nowrap;flex:0 0 100%;margin-top:8px" title="Ouvir em playlist">
-                <i class="fa fa-headphones me-1"></i><t t-if="not (request.httprequest.path or '').startswith('/en/')">Ouvir</t><t t-else="">Listen</t>
+                <i class="fa fa-headphones me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Ouvir</t><t t-else="">Listen</t>
             </a>
         </xpath>
         <xpath expr="(//a[contains(@t-att-href,'/play')])[position()>1]" position="after">
             <a t-attf-href="/deck/#{deck.id}/audio" class="btn btn-outline-primary w-100" style="white-space:nowrap;flex:0 0 100%;margin-top:8px" title="Ouvir em playlist">
-                <i class="fa fa-headphones me-1"></i><t t-if="not (request.httprequest.path or '').startswith('/en/')">Ouvir</t><t t-else="">Listen</t>
+                <i class="fa fa-headphones me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Ouvir</t><t t-else="">Listen</t>
             </a>
         </xpath>
     </template>
@@ -151,55 +151,55 @@
     <!-- Deck editor PT/EN (base template is EN-only; obvious strings) -->
     <template id="deck_edit_pt" inherit_id="carddecks_game_premium.deck_edit_page"
               name="Deck editor PT" priority="20">
-        <xpath expr="//h1[contains(.,'Create Deck')]" position="replace"><h1 class="mb-1"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Criar Baralho</t><t t-else="">Create Deck</t></h1></xpath>
-        <xpath expr="//h1[contains(.,'Edit Deck')]" position="replace"><h1 class="mb-1"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Editar Baralho</t><t t-else="">Edit Deck</t></h1></xpath>
-        <xpath expr="//p[contains(.,'Create a deck and optionally')]" position="replace"><p class="text-muted mb-0"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Cria um baralho e, se quiseres, adiciona cartas (uma por linha).</t><t t-else="">Create a deck and optionally add cards (one per line).</t></p></xpath>
-        <xpath expr="//p[contains(.,'Update deck details')]" position="replace"><p class="text-muted mb-0"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Atualiza os detalhes do baralho e adiciona novas cartas.</t><t t-else="">Update deck details and add new cards.</t></p></xpath>
-        <xpath expr="//label[@for='name']" position="replace"><label class="form-label" for="name"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Nome *</t><t t-else="">Name *</t></label></xpath>
-        <xpath expr="//select[@name='category']//option[normalize-space(.)='Select a category']" position="replace"><option value=""><t t-if="not (request.httprequest.path or '').startswith('/en/')">Escolhe uma categoria</t><t t-else="">Select a category</t></option></xpath>
-        <xpath expr="//label[@for='category']" position="replace"><label class="form-label" for="category"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Categoria</t><t t-else="">Category</t></label></xpath>
-        <xpath expr="//label[@for='url']" position="replace"><label class="form-label" for="url"><t t-if="not (request.httprequest.path or '').startswith('/en/')">URL da imagem do baralho</t><t t-else="">Deck Image URL</t></label></xpath>
-        <xpath expr="//label[@for='description']" position="replace"><label class="form-label" for="description"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Descrição</t><t t-else="">Description</t></label></xpath>
-        <xpath expr="//label[@for='listing_status']" position="replace"><label class="form-label" for="listing_status"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Estado de listagem</t><t t-else="">Listing Status</t></label></xpath>
-        <xpath expr="//label[@for='sale_price']" position="replace"><label class="form-label" for="sale_price"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Preço de venda (€)</t><t t-else="">Sale Price</t></label></xpath>
-        <xpath expr="//label[@for='cards_text']" position="replace"><label class="form-label" for="cards_text"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Adicionar cartas (uma por linha)</t><t t-else="">Add cards (one per line)</t></label></xpath>
-        <xpath expr="//div[hasclass('form-text') and contains(.,'Optional. The image')]" position="replace"><div class="form-text"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Opcional. A imagem é obtida e mostrada quando o baralho carrega.</t><t t-else="">Optional. The image will be fetched and shown when the deck loads.</t></div></xpath>
-        <xpath expr="//select[@name='listing_status']//option[normalize-space(.)='Private']" position="replace"><option value="private" t-att-selected="current == 'private'"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Privado</t><t t-else="">Private</t></option></xpath>
-        <xpath expr="//select[@name='listing_status']//option[normalize-space(.)='Unlisted']" position="replace"><option value="unlisted" t-att-selected="current == 'unlisted'"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Não listado</t><t t-else="">Unlisted</t></option></xpath>
-        <xpath expr="//select[@name='listing_status']//option[normalize-space(.)='Listed (Free)']" position="replace"><option value="listed_free" t-att-selected="current == 'listed_free'"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Listado (Gratuito)</t><t t-else="">Listed (Free)</t></option></xpath>
-        <xpath expr="//select[@name='listing_status']//option[normalize-space(.)='Listed (Premium)']" position="replace"><option value="listed_premium" t-att-selected="current == 'listed_premium'"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Listado (Premium)</t><t t-else="">Listed (Premium)</t></option></xpath>
-        <xpath expr="//select[@name='listing_status']//option[normalize-space(.)='For Sale']" position="replace"><option value="for_sale" t-att-selected="current == 'for_sale'"><t t-if="not (request.httprequest.path or '').startswith('/en/')">À venda</t><t t-else="">For Sale</t></option></xpath>
-        <xpath expr="//label[@for='is_public']" position="replace"><label class="form-check-label" for="is_public"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Tornar público (requer aprovação)</t><t t-else="">Make public (will require approval)</t></label></xpath>
+        <xpath expr="//h1[contains(.,'Create Deck')]" position="replace"><h1 class="mb-1"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Criar Baralho</t><t t-else="">Create Deck</t></h1></xpath>
+        <xpath expr="//h1[contains(.,'Edit Deck')]" position="replace"><h1 class="mb-1"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Editar Baralho</t><t t-else="">Edit Deck</t></h1></xpath>
+        <xpath expr="//p[contains(.,'Create a deck and optionally')]" position="replace"><p class="text-muted mb-0"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Cria um baralho e, se quiseres, adiciona cartas (uma por linha).</t><t t-else="">Create a deck and optionally add cards (one per line).</t></p></xpath>
+        <xpath expr="//p[contains(.,'Update deck details')]" position="replace"><p class="text-muted mb-0"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Atualiza os detalhes do baralho e adiciona novas cartas.</t><t t-else="">Update deck details and add new cards.</t></p></xpath>
+        <xpath expr="//label[@for='name']" position="replace"><label class="form-label" for="name"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Nome *</t><t t-else="">Name *</t></label></xpath>
+        <xpath expr="//select[@name='category']//option[normalize-space(.)='Select a category']" position="replace"><option value=""><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Escolhe uma categoria</t><t t-else="">Select a category</t></option></xpath>
+        <xpath expr="//label[@for='category']" position="replace"><label class="form-label" for="category"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Categoria</t><t t-else="">Category</t></label></xpath>
+        <xpath expr="//label[@for='url']" position="replace"><label class="form-label" for="url"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">URL da imagem do baralho</t><t t-else="">Deck Image URL</t></label></xpath>
+        <xpath expr="//label[@for='description']" position="replace"><label class="form-label" for="description"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Descrição</t><t t-else="">Description</t></label></xpath>
+        <xpath expr="//label[@for='listing_status']" position="replace"><label class="form-label" for="listing_status"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Estado de listagem</t><t t-else="">Listing Status</t></label></xpath>
+        <xpath expr="//label[@for='sale_price']" position="replace"><label class="form-label" for="sale_price"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Preço de venda (€)</t><t t-else="">Sale Price</t></label></xpath>
+        <xpath expr="//label[@for='cards_text']" position="replace"><label class="form-label" for="cards_text"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Adicionar cartas (uma por linha)</t><t t-else="">Add cards (one per line)</t></label></xpath>
+        <xpath expr="//div[hasclass('form-text') and contains(.,'Optional. The image')]" position="replace"><div class="form-text"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Opcional. A imagem é obtida e mostrada quando o baralho carrega.</t><t t-else="">Optional. The image will be fetched and shown when the deck loads.</t></div></xpath>
+        <xpath expr="//select[@name='listing_status']//option[normalize-space(.)='Private']" position="replace"><option value="private" t-att-selected="current == 'private'"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Privado</t><t t-else="">Private</t></option></xpath>
+        <xpath expr="//select[@name='listing_status']//option[normalize-space(.)='Unlisted']" position="replace"><option value="unlisted" t-att-selected="current == 'unlisted'"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Não listado</t><t t-else="">Unlisted</t></option></xpath>
+        <xpath expr="//select[@name='listing_status']//option[normalize-space(.)='Listed (Free)']" position="replace"><option value="listed_free" t-att-selected="current == 'listed_free'"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Listado (Gratuito)</t><t t-else="">Listed (Free)</t></option></xpath>
+        <xpath expr="//select[@name='listing_status']//option[normalize-space(.)='Listed (Premium)']" position="replace"><option value="listed_premium" t-att-selected="current == 'listed_premium'"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Listado (Premium)</t><t t-else="">Listed (Premium)</t></option></xpath>
+        <xpath expr="//select[@name='listing_status']//option[normalize-space(.)='For Sale']" position="replace"><option value="for_sale" t-att-selected="current == 'for_sale'"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">À venda</t><t t-else="">For Sale</t></option></xpath>
+        <xpath expr="//label[@for='is_public']" position="replace"><label class="form-check-label" for="is_public"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Tornar público (requer aprovação)</t><t t-else="">Make public (will require approval)</t></label></xpath>
         <xpath expr="//div[hasclass('deck-form-actions')]//button[@type='submit']" position="replace"><button type="submit" class="btn btn-success">
-                <t t-if="mode == 'create'"><i class="fa fa-plus me-1"></i><t t-if="not (request.httprequest.path or '').startswith('/en/')">Criar</t><t t-else="">Create</t></t>
-                <t t-else=""><i class="fa fa-save me-1"></i><t t-if="not (request.httprequest.path or '').startswith('/en/')">Guardar</t><t t-else="">Save</t></t>
+                <t t-if="mode == 'create'"><i class="fa fa-plus me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Criar</t><t t-else="">Create</t></t>
+                <t t-else=""><i class="fa fa-save me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Guardar</t><t t-else="">Save</t></t>
             </button></xpath>
-        <xpath expr="//div[hasclass('deck-form-actions')]//a[@href='/my/decks']" position="replace"><a href="/my/decks" class="btn btn-outline-secondary"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Cancelar</t><t t-else="">Cancel</t></a></xpath>
-        <xpath expr="//h2[contains(.,'Existing cards')]" position="replace"><h2 class="h5 mb-0"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Cartas existentes</t><t t-else="">Existing cards</t></h2></xpath>
-        <xpath expr="//div[contains(.,'Edit or delete cards here') and hasclass('text-muted')]" position="replace"><div class="text-muted small"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Edita ou apaga cartas aqui</t><t t-else="">Edit or delete cards here</t></div></xpath>
-        <xpath expr="//div[hasclass('deck-card-actions')]//a[contains(@t-attf-href,'/edit')]" position="replace"><a t-attf-href="/my/deck/#{deck.id}/card/#{card.id}/edit" class="btn btn-outline-primary btn-sm"><i class="fa fa-edit me-1"></i><t t-if="not (request.httprequest.path or '').startswith('/en/')">Editar</t><t t-else="">Edit</t></a></xpath>
-        <xpath expr="//div[hasclass('deck-card-actions')]//button[contains(@class,'btn-outline-danger')]" position="replace"><button type="submit" class="btn btn-outline-danger btn-sm"><i class="fa fa-trash me-1"></i><t t-if="not (request.httprequest.path or '').startswith('/en/')">Apagar</t><t t-else="">Delete</t></button></xpath>
+        <xpath expr="//div[hasclass('deck-form-actions')]//a[@href='/my/decks']" position="replace"><a href="/my/decks" class="btn btn-outline-secondary"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Cancelar</t><t t-else="">Cancel</t></a></xpath>
+        <xpath expr="//h2[contains(.,'Existing cards')]" position="replace"><h2 class="h5 mb-0"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Cartas existentes</t><t t-else="">Existing cards</t></h2></xpath>
+        <xpath expr="//div[contains(.,'Edit or delete cards here') and hasclass('text-muted')]" position="replace"><div class="text-muted small"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Edita ou apaga cartas aqui</t><t t-else="">Edit or delete cards here</t></div></xpath>
+        <xpath expr="//div[hasclass('deck-card-actions')]//a[contains(@t-attf-href,'/edit')]" position="replace"><a t-attf-href="/my/deck/#{deck.id}/card/#{card.id}/edit" class="btn btn-outline-primary btn-sm"><i class="fa fa-edit me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Editar</t><t t-else="">Edit</t></a></xpath>
+        <xpath expr="//div[hasclass('deck-card-actions')]//button[contains(@class,'btn-outline-danger')]" position="replace"><button type="submit" class="btn btn-outline-danger btn-sm"><i class="fa fa-trash me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Apagar</t><t t-else="">Delete</t></button></xpath>
     </template>
 
     <!-- My Decks PT/EN (base template is EN-only; raw listing_status) -->
     <template id="my_decks_pt" inherit_id="carddecks_game_premium.my_decks_page"
               name="My Decks PT" priority="20">
-        <xpath expr="//h1" position="replace"><h1 class="mb-1"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Os Meus Baralhos</t><t t-else="">My Decks</t></h1></xpath>
-        <xpath expr="//p[contains(.,'Create, edit, delete')]" position="replace"><p class="text-muted mb-0"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Cria, edita, apaga e publica os teus baralhos.</t><t t-else="">Create, edit, delete and publish your decks.</t></p></xpath>
-        <xpath expr="//a[@href='/my/deck/new']" position="replace"><a href="/my/deck/new" class="btn btn-success"><i class="fa fa-plus me-1"></i><t t-if="not (request.httprequest.path or '').startswith('/en/')">Novo Baralho</t><t t-else="">New Deck</t></a></xpath>
-        <xpath expr="//a[@href='/decks']" position="replace"><a href="/decks" class="btn btn-outline-secondary"><i class="fa fa-arrow-left me-1"></i><t t-if="not (request.httprequest.path or '').startswith('/en/')">Voltar aos Baralhos</t><t t-else="">Back to Decks</t></a></xpath>
-        <xpath expr="//div[contains(@class,'alert-info') and contains(.,'You don')]" position="replace"><div class="alert alert-info"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Ainda não tens baralhos. Clica em <strong>Novo Baralho</strong> para criar um.</t><t t-else="">You don't have any decks yet. Click <strong>New Deck</strong> to create one.</t></div></xpath>
-        <xpath expr="//span[contains(@t-esc,'listing_status')]" position="replace"><span class="badge bg-light text-dark border" t-esc="({'private':'Privado','unlisted':'Não listado','listed_free':'Listado (Gratuito)','listed_premium':'Listado (Premium)','for_sale':'À venda'}.get(deck.listing_status, deck.listing_status) if not (request.httprequest.path or '').startswith('/en/') else {'private':'Private','unlisted':'Unlisted','listed_free':'Listed (Free)','listed_premium':'Listed (Premium)','for_sale':'For Sale'}.get(deck.listing_status, deck.listing_status))"/></xpath>
-        <xpath expr="//div[strong[normalize-space(.)='Cards:']]" position="replace"><div><strong><t t-if="not (request.httprequest.path or '').startswith('/en/')">Cartas:</t><t t-else="">Cards:</t></strong> <span t-esc="deck.total_cards"/></div></xpath>
-        <xpath expr="//div[strong[normalize-space(.)='Public:']]" position="replace"><div><strong><t t-if="not (request.httprequest.path or '').startswith('/en/')">Público:</t><t t-else="">Public:</t></strong> <t t-if="deck.is_public"><t t-if="not (request.httprequest.path or '').startswith('/en/')">Sim</t><t t-else="">Yes</t></t><t t-else=""><t t-if="not (request.httprequest.path or '').startswith('/en/')">Não</t><t t-else="">No</t></t> <span class="ms-2"><strong><t t-if="not (request.httprequest.path or '').startswith('/en/')">Aprovação:</t><t t-else="">Approval:</t></strong> <span t-esc="({'draft':'Pendente','approved':'Aprovado','rejected':'Rejeitado'}.get(deck.approval_status, deck.approval_status or '—') if not (request.httprequest.path or '').startswith('/en/') else {'draft':'Pending','approved':'Approved','rejected':'Rejected'}.get(deck.approval_status, deck.approval_status or '—'))"/></span></div></xpath>
-        <xpath expr="//t[@t-if=&quot;deck.listing_status == 'for_sale'&quot;]" position="replace"><t t-if="deck.listing_status == 'for_sale'"><div><strong><t t-if="not (request.httprequest.path or '').startswith('/en/')">Preço:</t><t t-else="">Price:</t></strong> <span t-esc="deck.sale_price"/> <span t-esc="deck.sale_currency_id.name"/></div></t></xpath>
-        <xpath expr="//a[contains(@t-attf-href,'/edit')]" position="replace"><a t-attf-href="/my/deck/#{deck.id}/edit" class="btn btn-primary btn-sm w-100"><i class="fa fa-edit me-1"></i><t t-if="not (request.httprequest.path or '').startswith('/en/')">Editar</t><t t-else="">Edit</t></a></xpath>
-        <xpath expr="//button[contains(@class,'btn-outline-danger')]" position="replace"><button type="submit" class="btn btn-outline-danger btn-sm w-100"><i class="fa fa-trash me-1"></i><t t-if="not (request.httprequest.path or '').startswith('/en/')">Apagar</t><t t-else="">Delete</t></button></xpath>
+        <xpath expr="//h1" position="replace"><h1 class="mb-1"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Os Meus Baralhos</t><t t-else="">My Decks</t></h1></xpath>
+        <xpath expr="//p[contains(.,'Create, edit, delete')]" position="replace"><p class="text-muted mb-0"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Cria, edita, apaga e publica os teus baralhos.</t><t t-else="">Create, edit, delete and publish your decks.</t></p></xpath>
+        <xpath expr="//a[@href='/my/deck/new']" position="replace"><a href="/my/deck/new" class="btn btn-success"><i class="fa fa-plus me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Novo Baralho</t><t t-else="">New Deck</t></a></xpath>
+        <xpath expr="//a[@href='/decks']" position="replace"><a href="/decks" class="btn btn-outline-secondary"><i class="fa fa-arrow-left me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Voltar aos Baralhos</t><t t-else="">Back to Decks</t></a></xpath>
+        <xpath expr="//div[contains(@class,'alert-info') and contains(.,'You don')]" position="replace"><div class="alert alert-info"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Ainda não tens baralhos. Clica em <strong>Novo Baralho</strong> para criar um.</t><t t-else="">You don't have any decks yet. Click <strong>New Deck</strong> to create one.</t></div></xpath>
+        <xpath expr="//span[contains(@t-esc,'listing_status')]" position="replace"><span class="badge bg-light text-dark border" t-esc="({'private':'Privado','unlisted':'Não listado','listed_free':'Listado (Gratuito)','listed_premium':'Listado (Premium)','for_sale':'À venda'}.get(deck.listing_status, deck.listing_status) if not ((request.context.get('lang') or '').startswith('en')) else {'private':'Private','unlisted':'Unlisted','listed_free':'Listed (Free)','listed_premium':'Listed (Premium)','for_sale':'For Sale'}.get(deck.listing_status, deck.listing_status))"/></xpath>
+        <xpath expr="//div[strong[normalize-space(.)='Cards:']]" position="replace"><div><strong><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Cartas:</t><t t-else="">Cards:</t></strong> <span t-esc="deck.total_cards"/></div></xpath>
+        <xpath expr="//div[strong[normalize-space(.)='Public:']]" position="replace"><div><strong><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Público:</t><t t-else="">Public:</t></strong> <t t-if="deck.is_public"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Sim</t><t t-else="">Yes</t></t><t t-else=""><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Não</t><t t-else="">No</t></t> <span class="ms-2"><strong><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Aprovação:</t><t t-else="">Approval:</t></strong> <span t-esc="({'draft':'Pendente','approved':'Aprovado','rejected':'Rejeitado'}.get(deck.approval_status, deck.approval_status or '—') if not ((request.context.get('lang') or '').startswith('en')) else {'draft':'Pending','approved':'Approved','rejected':'Rejected'}.get(deck.approval_status, deck.approval_status or '—'))"/></span></div></xpath>
+        <xpath expr="//t[@t-if=&quot;deck.listing_status == 'for_sale'&quot;]" position="replace"><t t-if="deck.listing_status == 'for_sale'"><div><strong><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Preço:</t><t t-else="">Price:</t></strong> <span t-esc="deck.sale_price"/> <span t-esc="deck.sale_currency_id.name"/></div></t></xpath>
+        <xpath expr="//a[contains(@t-attf-href,'/edit')]" position="replace"><a t-attf-href="/my/deck/#{deck.id}/edit" class="btn btn-primary btn-sm w-100"><i class="fa fa-edit me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Editar</t><t t-else="">Edit</t></a></xpath>
+        <xpath expr="//button[contains(@class,'btn-outline-danger')]" position="replace"><button type="submit" class="btn btn-outline-danger btn-sm w-100"><i class="fa fa-trash me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Apagar</t><t t-else="">Delete</t></button></xpath>
     </template>
 
     <!-- Card editor: category placeholder PT/EN -->
     <template id="card_edit_pt" inherit_id="carddecks_game_premium.card_edit_page"
               name="Card editor PT" priority="20">
-        <xpath expr="//select[@name='category']//option[normalize-space(.)='Select a category']" position="replace"><option value=""><t t-if="not (request.httprequest.path or '').startswith('/en/')">Escolhe uma categoria</t><t t-else="">Select a category</t></option></xpath>
+        <xpath expr="//select[@name='category']//option[normalize-space(.)='Select a category']" position="replace"><option value=""><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Escolhe uma categoria</t><t t-else="">Select a category</t></option></xpath>
     </template>
 </odoo>

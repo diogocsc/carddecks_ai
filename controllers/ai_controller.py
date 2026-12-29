@@ -318,7 +318,7 @@ class AiController(http.Controller):
                         'carddecks.ai.credit.account'].get_or_create(
                             request.env.user)
                     account.credit(credits, reason)
-                    is_en = (request.httprequest.path or '').startswith('/en/')
+                    is_en = ((getattr(request, 'lang', None) or request.httprequest.cookies.get('frontend_lang') or '').startswith('en'))
                 message = ('+%d credits added. Thank you!' % credits) if is_en else ('+%d créditos adicionados. Obrigado!' % credits)
         account = request.env['carddecks.ai.credit.account'].get_or_create(
             request.env.user)
@@ -365,7 +365,7 @@ class AiController(http.Controller):
             return request.redirect('/decks')
         cards = env['carddecks.card'].sudo().search(
             [('deck', '=', deck.id)])
-        lang = 'en-US' if (env.context.get('lang') or '').startswith('en') \
+        lang = 'en-US' if (getattr(request, 'lang', None) or env.context.get('lang') or '').startswith('en') \
             else 'pt-PT'
         return request.render('carddecks_ai.audio_playlist_page', {
             'deck': deck, 'cards': cards, 'lang': lang,
