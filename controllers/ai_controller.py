@@ -323,16 +323,35 @@ class AiController(http.Controller):
         )
         return request.redirect(session.url, code=303, local=False)
 
-    @http.route('/ai/credits/success', type='http', auth='user', website=True)
+    @http.route('/ai/credits/success', type='http', auth='public',
+                website=False)
     def credits_success(self, session_id='', **kwargs):
+        """Stripe return page: direct 200, never a redirect.
+
+        Deliberately auth='public' + website=False. With auth='user' +
+        website=True the only redirects in this flow happen *before*
+        this controller runs (login bounce / website lang-or-domain
+        canonicalisation), and when the session cookie does not
+        follow the buyer back from Stripe (http return URL, cookie
+        host/secure mismatch behind the proxy) those layers bounce
+        login <-> success until the browser reports "page isn't
+        redirecting correctly" -- and the credits never land.
+
+        The payer is taken from the Stripe session metadata (set by
+        buy_credits from the logged-in user), not from the browser
+        session, so crediting works even with no session at all.
+        The unguessable session_id plus paid/amount/pack validation
+        and idempotent crediting make this safe to expose.
+        """
         import stripe
-        # Language of the selected website (Odoo strips the /en/ prefix
-        # from the path before routing, so the path cannot be used).
-        is_en = ((getattr(request, 'lang', None)
-                  or request.env.context.get('lang')
-                  or request.httprequest.cookies.get('frontend_lang')
+        from html import escape
+        is_en = ((request.httprequest.cookies.get('frontend_lang')
+                  or request.httprequest.headers.get('Accept-Language')
                   or '').startswith('en'))
-        message = ''
+        message = (
+            'No payment reference found.' if is_en
+            else 'Sem referência de pagamento.')
+        balance = None
         if session_id:
             try:
                 config = request.env['stripe.payment'].sudo(
@@ -352,39 +371,42 @@ class AiController(http.Controller):
                 meta = session.get('metadata') or {}
                 try:
                     credits = int(meta.get('credits') or 0)
+                    payer_id = int(meta.get('user_id') or 0)
                 except (TypeError, ValueError):
-                    credits = 0
+                    credits, payer_id = 0, 0
                 pack = CREDIT_PACKS.get(str(credits))
+                payer = request.env['res.users'].sudo().browse(payer_id)
                 valid = (
                     session.get('payment_status') == 'paid'
-                    and str(meta.get('user_id')) == str(request.env.user.id)
+                    and payer.exists()
                     and pack is not None and pack[0] == credits
                     and session.get('amount_total') == pack[1]
                     and (session.get('currency') or 'eur') == 'eur')
                 if valid:
-                    # Idempotent crediting: reopening this URL (e.g. the
-                    # https version of a return URL Stripe sent as http)
-                    # must credit once, never twice. The advisory lock
+                    # Idempotent crediting: reopening this URL must
+                    # credit once, never twice. The advisory lock
                     # also covers two concurrent opens.
                     reason = 'Stripe pack %s' % session_id
                     request.env.cr.execute(
                         'SELECT pg_advisory_xact_lock(hashtext(%s))',
                         (reason,))
                     Move = request.env['carddecks.ai.credit.move'].sudo()
+                    account = request.env[
+                        'carddecks.ai.credit.account'].get_or_create(payer)
                     if Move.search_count([('reason', '=', reason)]):
                         message = (
                             '+%d credits already added. Thank you!' % credits
                             if is_en else
                             '+%d créditos já adicionados. Obrigado!' % credits)
                     else:
-                        account = request.env[
-                            'carddecks.ai.credit.account'].get_or_create(
-                                request.env.user)
                         account.credit(credits, reason)
                         message = (
                             '+%d credits added. Thank you!' % credits
                             if is_en else
                             '+%d créditos adicionados. Obrigado!' % credits)
+                    # Only show the balance to the payer's own session.
+                    if request.env.user.id == payer.id:
+                        balance = account.balance
                 elif session.get('payment_status') != 'paid':
                     message = (
                         'Payment not completed yet; no credits added.'
@@ -394,18 +416,36 @@ class AiController(http.Controller):
                 else:
                     _logger.warning(
                         'Stripe credits success: session %s did not '
-                        'validate for user %s', session_id,
-                        request.env.user.id)
+                        'validate (payer %s)', session_id, payer_id)
                     message = (
                         'Could not validate this payment. '
                         'Contact us if you were charged.'
                         if is_en else
                         'Não foi possível validar este pagamento. '
                         'Contacta-nos se foste cobrado.')
-        account = request.env['carddecks.ai.credit.account'].get_or_create(
-            request.env.user)
-        return request.render('carddecks_ai.credits_page', {
-            'balance': account.balance, 'message': message})
+        balance_html = ''
+        if balance is not None:
+            balance_html = '<p>%s: <strong>%d</strong></p>' % (
+                'Balance' if is_en else 'Saldo', balance)
+        html = (
+            '<!DOCTYPE html><html lang="%s"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, '
+            'initial-scale=1"><title>%s</title></head>'
+            '<body style="font-family:sans-serif;background:#FAF2E4;'
+            'color:#075F63;text-align:center;padding:3rem 1rem">'
+            '<h1>%s</h1><p>%s</p>%s'
+            '<p><a href="/ai/credits" style="display:inline-block;'
+            'background:#075F63;color:#fff;padding:.7rem 1.4rem;'
+            'border-radius:.5rem;text-decoration:none">%s</a></p>'
+            '</body></html>'
+            % ('en' if is_en else 'pt',
+               'AI credits' if is_en else 'Créditos de IA',
+               'AI credits' if is_en else 'Créditos de IA',
+               escape(message), balance_html,
+               'See my credits' if is_en else 'Ver os meus créditos'))
+        return http.Response(
+            html, content_type='text/html; charset=utf-8',
+            headers={'Cache-Control': 'no-store'})
 
     def _run_background(self, deck_id, user_id, job):
         """Run bulk image generation in a thread with its own cursor."""
