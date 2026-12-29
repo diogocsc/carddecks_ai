@@ -121,20 +121,34 @@ class AiController(http.Controller):
         generation = env['carddecks.ai.generation'].sudo().create({
             'user_id': env.user.id, 'kind': kind, 'credits': credits,
             'prompt': prompt[:500], 'state': 'running', 'deck_id': deck.id})
+        self._last_error = ''
+        debited = False
+        applied = False
         try:
             account.debit(credits, '%s: %s' % (kind, deck.name[:80]))
+            debited = True
             image_b64 = env['carddecks.ai.provider'].generate_image(prompt)
             apply(image_b64)
+            applied = True
             generation.write({'state': 'done',
                               'provider': env['carddecks.ai.provider'].image_provider()})
             if getattr(self, '_env', None):
                 env.cr.commit()
         except Exception as e:
             _logger.exception('AI image generation failed')
-            try:
-                account.credit(credits, 'Refund failed generation')
-            except Exception:
-                pass
+            if applied:
+                # Image was generated and saved: keep the debit, no refund,
+                # and do not show the user a failure banner.
+                generation.write({'state': 'done',
+                                  'error': 'post-apply: %s' % e})
+                if getattr(self, '_env', None):
+                    env.cr.commit()
+                return
+            if debited:
+                try:
+                    account.credit(credits, 'Refund failed generation')
+                except Exception:
+                    pass
             generation.write({'state': 'failed', 'error': str(e)})
             self._last_error = str(e)
 
