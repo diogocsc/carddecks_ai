@@ -315,7 +315,10 @@ class AiController(http.Controller):
                 },
                 'quantity': 1,
             }],
-            success_url=base + '/ai/credits/success?session_id={CHECKOUT_SESSION_ID}',
+            # NOT session_id: that name is reserved by Odoo for its
+            # own web session and is stripped from controller params,
+            # so the Stripe reference never reached credits_success.
+            success_url=base + '/ai/credits/success?checkout_session_id={CHECKOUT_SESSION_ID}',
             cancel_url=base + '/ai/credits',
             client_reference_id=str(request.env.user.id),
             metadata={'credits': str(credits),
@@ -325,7 +328,8 @@ class AiController(http.Controller):
 
     @http.route('/ai/credits/success', type='http', auth='public',
                 website=False)
-    def credits_success(self, session_id='', **kwargs):
+    def credits_success(self, checkout_session_id='', session_id='',
+                        **kwargs):
         """Stripe return page: direct 200, never a redirect.
 
         Deliberately auth='public' + website=False. With auth='user' +
@@ -345,6 +349,44 @@ class AiController(http.Controller):
         """
         import stripe
         from html import escape
+        from urllib.parse import parse_qs
+        # Resolve the Stripe reference from every source. The old
+        # success_url used ?session_id=..., but session_id is Odoo's
+        # own web-session parameter name: it is consumed/stripped
+        # before controller kwargs are built, so credits_success
+        # always saw '' and showed "No payment reference found"
+        # (both for the Stripe redirect and for reopening the URL).
+        # httprequest.args / the raw query string still carry it.
+        # New purchases use checkout_session_id; old URLs keep
+        # working via the raw-query fallback below.
+        query = parse_qs(
+            request.httprequest.query_string.decode(
+                'utf-8', 'replace')
+            if isinstance(request.httprequest.query_string, bytes)
+            else (request.httprequest.query_string or ''))
+        candidates = [
+            checkout_session_id, session_id,
+            kwargs.get('checkout_session_id'), kwargs.get('session_id'),
+            (request.params or {}).get('checkout_session_id'),
+            (request.params or {}).get('session_id'),
+            request.httprequest.args.get('checkout_session_id'),
+            request.httprequest.args.get('session_id'),
+            request.httprequest.form.get('checkout_session_id'),
+            request.httprequest.form.get('session_id'),
+            (query.get('checkout_session_id') or [''])[0],
+            (query.get('session_id') or [''])[0],
+        ]
+        session_id = next(
+            (str(c).strip() for c in candidates
+             if c and str(c).strip()), '')
+        if not session_id:
+            # Log parameter names only, never values/secrets.
+            _logger.warning(
+                'Stripe credits success: no checkout reference; '
+                'path=%s query_keys=%s kwargs_keys=%s params_keys=%s',
+                request.httprequest.path,
+                sorted(query.keys()), sorted(kwargs.keys()),
+                sorted((request.params or {}).keys()))
         is_en = ((request.httprequest.cookies.get('frontend_lang')
                   or request.httprequest.headers.get('Accept-Language')
                   or '').startswith('en'))
