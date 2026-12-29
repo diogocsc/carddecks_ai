@@ -573,75 +573,6 @@ if http is not None:
 
     class PrintPdfController(http.Controller):
 
-        @staticmethod
-        def _visible_to_registered(deck):
-            """Same visibility as the /decks listing
-            (carddecks.deck.get_accessible_decks): public + approved
-            (legacy decks with no approval_status count as approved).
-            Premium and for-sale decks are the exceptions
-            (see _can_export).
-            Private/unapproved decks stay owner/admin only."""
-            return bool(deck.is_public) and (
-                not deck.approval_status
-                or deck.approval_status == 'approved')
-
-
-        @staticmethod
-        def _is_for_sale(deck):
-            return bool(
-                getattr(deck, 'listing_status', False) == 'for_sale'
-                or getattr(deck, 'marketplace_for_sale_credits', False)
-                or getattr(deck, 'marketplace_for_sale', False))
-
-        @staticmethod
-        def _has_entitlement(deck, user):
-            # Marketplace is a separate module (it depends on this
-            # one), so check the registry instead of depending on it.
-            if 'carddecks_marketplace.entitlement' not in deck.env:
-                return False
-            try:
-                return bool(deck.env[
-                    'carddecks_marketplace.entitlement'].sudo(
-                ).search_count([
-                    ('deck_id', '=', deck.id),
-                    ('user_id', '=', user.id),
-                    ('active', '=', True)]))
-            except Exception:
-                _logger.exception('print PDF: entitlement check failed')
-                return False
-
-        @staticmethod
-        def _is_premium_deck(deck):
-            return bool(
-                getattr(deck, 'deck_type', False) == 'premium'
-                or getattr(deck, 'listing_status', False)
-                == 'listed_premium')
-
-        @staticmethod
-        def _user_is_premium(deck, user):
-            try:
-                plan = deck.env['user.subscription'].sudo(
-                ).get_effective_plan_type(user.id)
-            except Exception:
-                _logger.exception('print PDF: premium check failed')
-                return False
-            return plan == 'premium'
-
-        @classmethod
-        def _can_export(cls, deck, user):
-            if (deck.creator_user_id.id == user.id
-                    or user.has_group('base.group_system')):
-                return True
-            if cls._is_for_sale(deck):
-                # For-sale decks: only buyers may export the PDF.
-                return cls._has_entitlement(deck, user)
-            if not cls._visible_to_registered(deck):
-                return False
-            if cls._is_premium_deck(deck):
-                # Premium decks: only active premium users.
-                return cls._user_is_premium(deck, user)
-            return True
-
         @http.route(['/deck/<int:deck_id>/print-pdf',
                      '/my/deck/<int:deck_id>/print-pdf'], type='http',
                     auth='public', website=True)
@@ -655,7 +586,7 @@ if http is not None:
                 # straight back to the PDF.
                 return request.redirect(
                     '/web/login?redirect=/deck/%d/print-pdf' % deck.id)
-            if not self._can_export(deck, env.user):
+            if deck.pdf_download_state(env.user) != 'allowed':
                 # Refused (incl. for-sale deck not bought): no PDF,
                 # and no download is logged.
                 return request.redirect('/decks')

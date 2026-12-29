@@ -6,3 +6,4 @@ from . import audio_playlist
 from . import deck_card_back
 from . import ai_flags
 from . import pdf_download
+from . import deck_pdf_access
