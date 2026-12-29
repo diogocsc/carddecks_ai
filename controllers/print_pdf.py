@@ -6,6 +6,9 @@ Layout (what POD printers such as Doxzoo/QPMN ask for):
 - Two pages per card, alternating: page 1 = front of card 1,
   page 2 = back of card 1, page 3 = front of card 2, ...
 - Last page: simple tuck-box net (front/back/sides/flaps) with fold lines.
+- The deck name ALWAYS appears in a bottom band on every card back and on
+  the box front, whatever image is used (cover, custom back, logo
+  fallback), with the text inside the 5 mm safe area.
 - Optional ?marks=1 adds a 6 mm margin around each card page with crop
   marks outside the bleed (default off: POD printers want exact size).
 
@@ -51,7 +54,16 @@ def _wrap(c, text, font, size, max_width):
     from reportlab.pdfbase.pdfmetrics import stringWidth
     lines = []
     for paragraph in _txt(text).split('\n'):
-        words, line = paragraph.split(), ''
+        words, line = [], ''
+        for word in paragraph.split():
+            while stringWidth(word, font, size) > max_width and len(word) > 1:
+                cut = len(word) - 1
+                while cut > 1 and stringWidth(word[:cut], font,
+                                              size) > max_width:
+                    cut -= 1
+                words.append(word[:cut])
+                word = word[cut:]
+            words.append(word)
         for word in words:
             trial = (line + ' ' + word).strip()
             if stringWidth(trial, font, size) <= max_width or not line:
@@ -144,6 +156,45 @@ def _draw_image_contain(c, image_bytes, x, y, w, h):
         return False
 
 
+def _name_band_metrics(deck_name, text_width, bottom_safe):
+    """Font size / lines / band height for the deck-name band.
+
+    bottom_safe: distance from the band's bottom edge to the lowest text
+    extent, so the name stays >= SAFE from the trim/fold edge. The band
+    grows upwards for long names instead of shrinking text below 8 pt.
+    """
+    name = _txt(deck_name) or 'Relational Games'
+    size = 14.0
+    lines = _wrap(None, name, 'Helvetica-Bold', size, text_width)
+    while len(lines) > 2 and size > 8:
+        size -= 0.5
+        lines = _wrap(None, name, 'Helvetica-Bold', size, text_width)
+    text_h = len(lines) * size * 1.3
+    band_h = max(20 * MM, bottom_safe + text_h + 4 * MM)
+    return name, size, lines, text_h, band_h
+
+
+def _draw_name_band(c, deck_name, x, y, w, text_width, bottom_safe):
+    """Teal band with the deck name in white, always drawn (on top of any
+    cover/back/logo image) so the name is present and legible whatever
+    the image underneath. Returns the band height."""
+    name, size, lines, text_h, band_h = _name_band_metrics(
+        deck_name, text_width, bottom_safe)
+    c.saveState()
+    c.setFillColorRGB(*TEAL)
+    if hasattr(c, 'setFillAlpha'):
+        c.setFillAlpha(0.94)
+    c.rect(x, y, w, band_h, stroke=0, fill=1)
+    c.restoreState()
+    c.setFillColorRGB(1, 1, 1)
+    c.setFont('Helvetica-Bold', size)
+    ty = y + bottom_safe + text_h - size
+    for line in lines:
+        c.drawCentredString(x + w / 2, ty, line)
+        ty -= size * 1.3
+    return band_h
+
+
 def _crop_marks(c, ox, oy):
     """Crop marks at trim corners, in the margin outside the bleed."""
     c.saveState()
@@ -210,38 +261,31 @@ def _face(c, deck_name, card, ox, oy):
 def _back(c, deck_name, cover, ox, oy):
     drawn = bool(cover) and _draw_image_cover(c, cover, ox, oy,
                                               PAGE_W, PAGE_H)
-    if drawn:
-        band_h = 20 * MM
-        c.saveState()
-        c.setFillColorRGB(*TEAL)
-        if hasattr(c, 'setFillAlpha'):
-            c.setFillAlpha(0.92)
-        c.rect(ox, oy, PAGE_W, band_h, stroke=0, fill=1)
-        c.restoreState()
-        _draw_centered(c, deck_name, ox + PAGE_W / 2, oy + band_h / 2,
-                       CARD_W - 2 * SAFE, band_h - 2 * SAFE,
-                       start_size=14, color=(1, 1, 1))
-    else:
-        # No cover/back image: Relational Games logo on cream.
+    if not drawn:
+        # No cover/back image: Relational Games logo on cream, above the
+        # name band (which is drawn below in every case).
         c.setFillColorRGB(*CREAM)
         c.rect(ox, oy, PAGE_W, PAGE_H, stroke=0, fill=1)
         inset = BLEED + SAFE
+        band_h = _name_band_metrics(deck_name, CARD_W - 2 * SAFE,
+                                    BLEED + SAFE)[4]
         logo = _logo_bytes()
-        if logo and _draw_image_contain(
-                c, logo, ox + inset, oy + PAGE_H * 0.30,
-                PAGE_W - 2 * inset, PAGE_H * 0.62):
+        logo_y = oy + band_h + 8 * MM
+        if not (logo and _draw_image_contain(
+                c, logo, ox + inset, logo_y,
+                PAGE_W - 2 * inset, oy + PAGE_H - inset - logo_y)):
             _draw_centered(c, deck_name, ox + PAGE_W / 2,
-                           oy + PAGE_H * 0.17, CARD_W - 2 * SAFE, 18 * MM,
-                           start_size=15, color=TEAL)
-        else:
-            _draw_centered(c, deck_name, ox + PAGE_W / 2,
-                           oy + PAGE_H / 2 + 4 * MM,
+                           oy + band_h + (PAGE_H - band_h) / 2,
                            CARD_W - 2 * SAFE - 4 * MM, 40 * MM,
                            start_size=17, color=TEAL)
         c.setFillColorRGB(*TEAL)
         c.setFont('Helvetica', 8)
-        c.drawCentredString(ox + PAGE_W / 2, oy + inset + 2 * MM,
+        c.drawCentredString(ox + PAGE_W / 2, oy + band_h + 3 * MM,
                             'relationalgames.com')
+    # Deck name always on the back, over cover/custom-back/logo alike;
+    # text kept >= SAFE from the trim edge (band starts at the bleed).
+    _draw_name_band(c, deck_name, ox, oy, PAGE_W,
+                    CARD_W - 2 * SAFE, BLEED + SAFE)
 
 
 def _box_page(c, deck_name, description, cover, n_cards):
@@ -261,26 +305,22 @@ def _box_page(c, deck_name, description, cover, n_cards):
     c.rect(0, 0, page_w, page_h, stroke=0, fill=1)
     # Front panel: cover image + name band (bleed only on outer edges is
     # approximated by drawing the image over the whole front panel).
+    band_h = _name_band_metrics(deck_name, CARD_W - 2 * SAFE, SAFE)[4]
     if not (cover and _draw_image_cover(c, cover, front_x, mid_y,
                                        CARD_W, CARD_H)):
-        # No cover: Relational Games logo on cream (name band below).
+        # No cover: Relational Games logo on cream, above the name band.
         c.setFillColorRGB(*CREAM)
         c.rect(front_x, mid_y, CARD_W, CARD_H, stroke=0, fill=1)
         logo = _logo_bytes()
         if logo:
             _draw_image_contain(c, logo, front_x + SAFE,
-                                mid_y + 24 * MM, CARD_W - 2 * SAFE,
-                                CARD_H - 30 * MM)
-    band_h = 20 * MM
-    c.saveState()
-    c.setFillColorRGB(*TEAL)
-    if hasattr(c, 'setFillAlpha'):
-        c.setFillAlpha(0.92)
-    c.rect(front_x, mid_y, CARD_W, band_h, stroke=0, fill=1)
-    c.restoreState()
-    _draw_centered(c, deck_name, front_x + CARD_W / 2, mid_y + band_h / 2,
-                   CARD_W - 2 * SAFE, band_h - 2 * SAFE,
-                   start_size=14, color=(1, 1, 1))
+                                mid_y + band_h + 3 * MM,
+                                CARD_W - 2 * SAFE,
+                                CARD_H - band_h - 6 * MM)
+    # Deck name always on the box front, over cover/logo alike; text
+    # kept >= SAFE from the panel (fold/trim) edges.
+    _draw_name_band(c, deck_name, front_x, mid_y, CARD_W,
+                    CARD_W - 2 * SAFE, SAFE)
     # Back panel: name + description.
     _draw_centered(c, deck_name, back_x + CARD_W / 2,
                    mid_y + CARD_H - 16 * MM, CARD_W - 2 * SAFE, 18 * MM,
