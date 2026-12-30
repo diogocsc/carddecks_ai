@@ -1,6 +1,6 @@
 {
     'name': 'Card Decks AI',
-    'version': '16.0.1.45.0',
+    'version': '16.0.1.46.0',
     'summary': 'AI generation of decks, cards and card images for premium users',
     'category': 'Website',
     # Print-shop PDF export moved to carddecks_print in

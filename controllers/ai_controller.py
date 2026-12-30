@@ -13,8 +13,19 @@ CREDITS_PER_DECK = {12: 10, 24: 20, 36: 28, 48: 35}
 
 class AiController(http.Controller):
 
+    def _premium_redirect(self):
+        user = request.env.user
+        if user.has_group('base.group_system'):
+            return None
+        if request.env['user.subscription'].sudo().user_has_premium_access(user.id):
+            return None
+        return request.redirect('/subscription?ai_premium=1')
+
     @http.route('/ai/generate', type='http', auth='user', website=True)
     def generate_page(self, **kwargs):
+        redirect = self._premium_redirect()
+        if redirect:
+            return redirect
         account = request.env['carddecks.ai.credit.account'].get_or_create(request.env.user)
         cf = {}
         if request.env.user.has_group('base.group_system'):
@@ -28,6 +39,9 @@ class AiController(http.Controller):
     @http.route('/ai/generate/deck', type='http', auth='user', website=True,
                 methods=['POST'], csrf=True)
     def generate_deck(self, theme='', tone='mixed', count='24', lang='pt', with_images=None, **kwargs):
+        redirect = self._premium_redirect()
+        if redirect:
+            return redirect
         env = request.env
         count = int(count) if str(count).isdigit() else 24
         credits = CREDITS_PER_DECK.get(count, 20)
@@ -77,6 +91,9 @@ class AiController(http.Controller):
     @http.route('/ai/generate/cards/<int:deck_id>', type='http', auth='user',
                 website=True, methods=['POST'], csrf=True)
     def generate_more_cards(self, deck_id, count='12', tone='mixed', lang='pt', **kwargs):
+        redirect = self._premium_redirect()
+        if redirect:
+            return redirect
         env = request.env
         deck = env['carddecks.deck'].sudo().browse(deck_id)
         if not deck.exists() or (deck.creator_user_id.id != env.user.id
@@ -167,6 +184,9 @@ class AiController(http.Controller):
     @http.route('/ai/generate/cover/<int:deck_id>', type='http', auth='user',
                 website=True, methods=['POST'], csrf=True)
     def generate_cover(self, deck_id, **kwargs):
+        redirect = self._premium_redirect()
+        if redirect:
+            return redirect
         env = request.env
         deck = env['carddecks.deck'].sudo().browse(deck_id)
         if not deck.exists() or (deck.creator_user_id.id != env.user.id
@@ -190,6 +210,9 @@ class AiController(http.Controller):
                 type='http', auth='user', website=True, methods=['POST'],
                 csrf=True)
     def generate_card_image(self, deck_id, card_id, **kwargs):
+        redirect = self._premium_redirect()
+        if redirect:
+            return redirect
         env = request.env
         deck = env['carddecks.deck'].sudo().browse(deck_id)
         card = env['carddecks.card'].sudo().browse(card_id)
@@ -252,6 +275,9 @@ class AiController(http.Controller):
     @http.route('/ai/generate/all-images/<int:deck_id>', type='http',
                 auth='user', website=True, methods=['POST'], csrf=True)
     def generate_all_images(self, deck_id, **kwargs):
+        redirect = self._premium_redirect()
+        if redirect:
+            return redirect
         env = request.env
         deck = env['carddecks.deck'].sudo().browse(deck_id)
         if not deck.exists() or (deck.creator_user_id.id != env.user.id
