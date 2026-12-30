@@ -6,7 +6,7 @@
         <field name="arch" type="xml">
             <tree><field name="create_date"/><field name="user_id"/><field name="kind"/>
             <field name="provider"/><field name="state"/><field name="credits"/>
-            <field name="cost_estimate"/><field name="deck_id"/></tree>
+            <field name="cost_estimate"/><field name="deck_id"/><field name="card_id" optional="hide"/></tree>
         </field>
     </record>
     <record id="action_ai_generation" model="ir.actions.act_window">
@@ -17,14 +17,4 @@
 
     <menuitem id="menu_carddecks_ai_root" name="Card Decks AI" sequence="90"/>
     <menuitem id="menu_ai_generation" name="AI Generations" parent="menu_carddecks_ai_root" action="action_ai_generation"/>
-    <record id="action_backfill_ai_flags" model="ir.actions.server">
-        <field name="name">Backfill AI flags</field>
-        <field name="model_id" ref="model_carddecks_ai_generation"/>
-        <field name="state">code</field>
-        <field name="code">env['carddecks.ai.generation'].action_backfill_ai_flags()</field>
-        <field name="groups_id" eval="[(4, ref('base.group_system'))]"/>
-    </record>
-    <menuitem id="menu_backfill_ai_flags" name="Backfill AI flags"
-              parent="menu_carddecks_ai_root" action="action_backfill_ai_flags"
-              groups="base.group_system"/>
 </odoo>

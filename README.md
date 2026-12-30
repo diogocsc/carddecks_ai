@@ -13,17 +13,9 @@ Flags set automatically on every AI generation: `deck.ai_generated`
 Badge "IA" (PT) / "AI" (EN), tooltip saying exactly what was made with AI,
 shown on listing (featured + grid), deck card, deck page (+ notes for
 AI cover / AI cards in a manual deck), preview cards, game, audio playlist
-and deck edit. Backfill for existing content runs in the 16.0.1.5.0
-migration and can be re-run from Card Decks AI > AI Generations >
-"Backfill AI flags": evidence only from done generations in the log
-(kind deck/cover, card_image with card) plus the known AI decks
-"Passagem de Ano" and "Descobre o teu Propósito" (matched by name).
-Limitation: a deck-generation log entry marks all cards currently in that
-deck; extra-cards generations mark nothing (log does not say which cards).
-Re-run: Card Decks AI > "Backfill AI flags" menu (admin only; the list
-header button only appears with a record selected, which is standard
-Odoo list behaviour). Deck page notes (deck/cover/cards created with AI)
-show whenever the flags are set, including fully-AI decks.
+and deck edit. (The one-off "Backfill AI flags" menu/action/button
+that marked pre-existing content was removed in 16.0.1.45.0; flags
+are set automatically on every new generation.)
 
 ## Credits
 Moved to `carddecks_marketplace` in 16.0.1.44.0 (credits are the

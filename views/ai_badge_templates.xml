@@ -89,7 +89,7 @@
         </xpath>
     </template>
 
-    <!-- Backend: flags on the deck form/tree + backfill button -->
+    <!-- Backend: flags on the deck form/tree -->
     <record id="view_deck_form_ai_flags" model="ir.ui.view">
         <field name="name">carddecks.deck.form.ai.flags</field>
         <field name="model">carddecks.deck</field>
@@ -112,22 +112,6 @@
             <xpath expr="//field[@name='deck_type']" position="after">
                 <field name="ai_generated" optional="show"/>
                 <field name="ai_cover_generated" optional="hide"/>
-            </xpath>
-        </field>
-    </record>
-    <record id="view_ai_generation_tree_backfill" model="ir.ui.view">
-        <field name="name">carddecks.ai.generation.tree.backfill</field>
-        <field name="model">carddecks.ai.generation</field>
-        <field name="inherit_id" ref="carddecks_ai.view_ai_generation_tree"/>
-        <field name="arch" type="xml">
-            <xpath expr="//tree" position="inside">
-                <header>
-                    <button name="action_backfill_ai_flags" type="object"
-                            string="Backfill AI flags"
-                            groups="base.group_system"
-                            help="Mark decks/cards created with AI from this log and the known AI decks. Safe to run repeatedly."/>
-                </header>
-                <field name="card_id" optional="hide"/>
             </xpath>
         </field>
     </record>
