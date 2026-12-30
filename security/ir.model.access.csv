@@ -1,7 +1,3 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_ai_credit_account_user,ai credit account user,model_carddecks_ai_credit_account,base.group_user,1,0,0,0
-access_ai_credit_move_user,ai credit move user,model_carddecks_ai_credit_move,base.group_user,1,0,0,0
 access_ai_generation_user,ai generation user,model_carddecks_ai_generation,base.group_user,1,1,1,0
-access_ai_credit_account_admin,ai credit account admin,model_carddecks_ai_credit_account,base.group_system,1,1,1,1
-access_ai_credit_move_admin,ai credit move admin,model_carddecks_ai_credit_move,base.group_system,1,1,1,1
 access_ai_generation_admin,ai generation admin,model_carddecks_ai_generation,base.group_system,1,1,1,1

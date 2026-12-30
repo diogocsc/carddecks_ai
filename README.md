@@ -1,6 +1,7 @@
 # carddecks_ai
 AI generation of decks, cards and card images for Relational Games premium users.
-Credits-based: premium includes a monthly allowance; extra packs via Stripe.
+Credits-based: generation debits the platform credit balance owned by
+carddecks_marketplace (this module depends on it since 16.0.1.44.0).
 Providers (text): Cursor, OpenAI, Anthropic, Google. Images: OpenAI, Google.
 Keys in ir.config_parameter `carddecks_ai.<provider>_api_key`, never in code.
 
@@ -24,18 +25,13 @@ header button only appears with a record selected, which is standard
 Odoo list behaviour). Deck page notes (deck/cover/cards created with AI)
 show whenever the flags are set, including fully-AI decks.
 
-## Credit packs / Stripe payment methods
-Checkout Session is created WITHOUT `payment_method_types` (dynamic
-payment methods): Stripe shows what is enabled in the Dashboard
-(Settings > Payments > Payment methods) and eligible for EUR/PT --
-card, Apple Pay/Google Pay/Link, MB WAY, PayPal. Delayed methods
-(Multibanco, SEPA Direct Debit, bank transfer) are excluded per
-session via `excluded_payment_method_types` because they settle
-asynchronously and this module has no webhook handler; credits only
-land on `payment_status == 'paid'` in `/ai/credits/success`.
-To offer Multibanco/SEPA later: implement
-`checkout.session.async_payment_succeeded` webhook first, then remove
-the exclusion.
+## Credits
+Moved to `carddecks_marketplace` in 16.0.1.44.0 (credits are the
+platform currency, not AI): account/saldo/moves, Stripe packs,
+`/credits` page (legacy `/ai/credits` still works), premium monthly
+allowance and backend Credit Accounts. Upgrade both together:
+`./upgrade_module.sh carddecks_marketplace carddecks_ai`
+(marketplace first by dependency; balances preserved).
 
 ## Print-shop PDF export
 Moved to the `carddecks_print` module in 16.0.1.42.0 (it has

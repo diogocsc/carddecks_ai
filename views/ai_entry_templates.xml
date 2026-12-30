@@ -23,7 +23,7 @@
                 <img t-if="deck.url" t-att-src="deck.url" style="width:120px;height:120px;object-fit:cover;border-radius:8px" class="mb-2" loading="lazy"/>
                 <div t-if="request.params.get('ai_error')" class="alert alert-warning">
                     <span t-esc="request.params.get('ai_error')"/>
-                    <a href="/ai/credits" class="alert-link ms-2">Comprar créditos</a>
+                    <a href="/credits" class="alert-link ms-2">Comprar créditos</a>
                 </div>
                 <h2 class="h6"><i class="fa fa-magic me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Gerar mais cartas com IA</t><t t-else="">Generate more cards with AI</t></h2>
                 <form t-attf-action="/ai/generate/cards/#{deck.id}" method="post" class="row g-2 align-items-end">
