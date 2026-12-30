@@ -3,12 +3,13 @@
     'version': '16.0.1.42.0',
     'summary': 'AI generation of decks, cards and card images for premium users',
     'category': 'Website',
-    # carddecks_print: print-shop PDF export moved there in
-    # 16.0.1.42.0; depending on it makes a single upgrade of this
-    # module install it and adopt the PDF records/log (see
-    # migrations/16.0.1.42.0 and carddecks_print/hooks.py).
-    'depends': ['carddecks', 'carddecks_game_premium',
-                'subscription_plans', 'carddecks_print'],
+    # Print-shop PDF export moved to carddecks_print in
+    # 16.0.1.42.0. Deliberately NO dependency on it (clean
+    # architecture): install carddecks_print first, then upgrade
+    # this module; migrations/16.0.1.42.0 removes the duplicated
+    # PDF records this module used to own. See carddecks_print
+    # README for the exact sequence.
+    'depends': ['carddecks', 'carddecks_game_premium', 'subscription_plans'],
     'data': [
         'security/ir.model.access.csv',
         'security/rules.xml',

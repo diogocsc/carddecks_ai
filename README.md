@@ -39,9 +39,12 @@ the exclusion.
 
 ## Print-shop PDF export
 Moved to the `carddecks_print` module in 16.0.1.42.0 (it has
-nothing to do with AI). This module depends on `carddecks_print`,
-so upgrading `carddecks_ai` installs it in the same upgrade and
-the PDF records, download log and ranking are adopted without
-data loss (see `migrations/16.0.1.42.0/pre-migrate.py` and
-`carddecks_print/hooks.py`). Backend menus are now under
-Card Decks Print, not Card Decks AI.
+nothing to do with AI). There is deliberately no dependency
+between the two modules. Swap sequence per environment: install
+`carddecks_print` first (brief duplicate PDF badges/menus while
+both define them; same models, table and `card_back_*` columns,
+so the download log is untouched), then upgrade `carddecks_ai`
+to 16.0.1.42.0, whose pre-migrate deletes this module's stale
+PDF views/actions/menus/rules/ACLs. Backend menus are then under
+Card Decks Print, not Card Decks AI. Full sequence in the
+`carddecks_print` README.

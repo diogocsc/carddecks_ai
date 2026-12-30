@@ -1,29 +1,26 @@
 # -*- coding: utf-8 -*-
 """Swap the print-shop PDF feature from carddecks_ai to carddecks_print.
 
-From 16.0.1.42.0 carddecks_ai no longer contains the PDF code and
-depends on carddecks_print, so one upgrade of carddecks_ai installs
-carddecks_print (dependencies load first) and then upgrades
-carddecks_ai, with no window where the PDF models/routes are gone.
+From 16.0.1.42.0 carddecks_ai no longer contains the PDF code
+and deliberately does not depend on carddecks_print.  Swap
+sequence per environment: install carddecks_print first (its
+pre-init hook adopts the PDF records below; brief duplicate
+badges/menus until this upgrade), then upgrade carddecks_ai.
 The download log table (carddecks_pdf_download), the ranking view
-and the card_back_* columns keep their names and data; model/field
-xmlids are left to the registry reflect.
+and the card_back_* columns keep their names and data throughout;
+model/field xmlids are left to the registry reflect.
 
-Ownership of the PDF views/templates, actions, menus, rules and
-ACLs is normally already reassigned by carddecks_print's pre-init
-hook, before its data load updates those records.  This migration
-is the idempotent safety net for the other orders:
+This migration is the idempotent cleanup for that sequence (and
+for the reverse order):
 
 - carddecks_ai copies with no carddecks_print copy yet are
   reassigned here (and noupdate cleared);
-- if carddecks_print was already installed alongside an old
-  carddecks_ai (duplicate records), the stale carddecks_ai copies
+- carddecks_ai copies duplicated by the carddecks_print install
   are deleted, menus first, then actions, views, rules, ACLs;
 - stale translated arch copies of the PDF views are backed up and
   dropped (same issue as migrations 16.0.1.37.0/39.0).
 
-Fresh installs (version is None) do nothing: carddecks_print, as a
-dependency, creates everything itself.
+Fresh installs (version is None) do nothing.
 
 Keep XMLIDS in sync with carddecks_print/hooks.py.
 """
