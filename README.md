@@ -38,14 +38,10 @@ To offer Multibanco/SEPA later: implement
 the exclusion.
 
 ## Print-shop PDF export
-`/deck/<id>/print-pdf` (alias `/my/deck/<id>/print-pdf`): any
-registered user may export any deck visible to them in the /decks
-listing (public + approved, including premium and for-sale decks),
-free of credits. Private/unapproved decks: owner/admin only.
-Visitors are redirected to login and back to the PDF. Entry points:
-PDF icon on each listing card (featured + grid), button on the deck
-page, My Decks and the deck editor.
-Every successful export is logged (user, deck, date/time, language,
-crop marks, card count; owner/admin included, refused attempts not
-logged) in Card Decks AI > PDF Downloads, admin only, with
-user/deck/date filters and grouping.
+Moved to the `carddecks_print` module in 16.0.1.42.0 (it has
+nothing to do with AI). This module depends on `carddecks_print`,
+so upgrading `carddecks_ai` installs it in the same upgrade and
+the PDF records, download log and ranking are adopted without
+data loss (see `migrations/16.0.1.42.0/pre-migrate.py` and
+`carddecks_print/hooks.py`). Backend menus are now under
+Card Decks Print, not Card Decks AI.
