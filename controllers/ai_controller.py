@@ -1,6 +1,7 @@
 import json
 import logging
 import threading
+from urllib.parse import quote, urlparse
 
 from odoo import api, http
 from odoo.http import request
@@ -301,20 +302,76 @@ class AiController(http.Controller):
         return request.redirect('/my/deck/%d/edit' % deck.id)
 
 
-    @http.route('/ai/credits', type='http', auth='user', website=True)
+
+    @staticmethod
+    def _safe_next(value):
+        """Only local return paths; never an open redirect."""
+        value = (value or '').strip()
+        if not value.startswith('/') or value.startswith('//'):
+            return ''
+        parsed = urlparse(value)
+        if parsed.scheme or parsed.netloc:
+            return ''
+        return value
+
+    def _credits_context(self, pack='', next_url=''):
+        pack = pack if pack in CREDIT_PACKS else ''
+        next_url = self._safe_next(next_url)
+        if not next_url:
+            referer = request.httprequest.referrer or ''
+            path = urlparse(referer).path or ''
+            if path.startswith('/deck/') and path.endswith('/buy-credits'):
+                next_url = path
+        if pack:
+            request.session['credits_pack'] = pack
+        else:
+            pack = request.session.get('credits_pack') or ''
+            if pack not in CREDIT_PACKS:
+                pack = ''
+        if next_url:
+            request.session['credits_next'] = next_url
+        else:
+            next_url = self._safe_next(request.session.get('credits_next'))
+        return pack, next_url
+
+    @http.route('/ai/credits', type='http', auth='public', website=True)
     def credits_page(self, **kwargs):
-        account = request.env['carddecks.ai.credit.account'].get_or_create(
-            request.env.user)
-        return request.render('carddecks_ai.credits_page',
-                              {'balance': account.balance, 'message': ''})
+        pack, next_url = self._credits_context(
+            kwargs.get('pack', ''), kwargs.get('next', ''))
+        is_visitor = request.env.user._is_public()
+        balance = 0
+        if not is_visitor:
+            account = request.env['carddecks.ai.credit.account'].get_or_create(
+                request.env.user)
+            balance = account.balance
+        redirect_url = '/ai/credits'
+        params = []
+        if pack:
+            params.append('pack=' + quote(pack))
+        if next_url:
+            params.append('next=' + quote(next_url, safe='/'))
+        if params:
+            redirect_url += '?' + '&'.join(params)
+        return request.render('carddecks_ai.credits_page', {
+            'balance': balance, 'message': '',
+            'is_visitor': is_visitor, 'selected_pack': pack,
+            'next_url': next_url, 'redirect_url': redirect_url,
+            'recaptcha_site_key': request.env['ir.config_parameter'].sudo().get_param('subscription_plans.recaptcha_v2_site_key') or '',
+        })
 
 
-    @http.route('/ai/credits/buy/<string:pack>', type='http', auth='user',
+    @http.route('/ai/credits/buy/<string:pack>', type='http', auth='public',
                 website=True, methods=['POST'], csrf=True)
     def buy_credits(self, pack, **kwargs):
         import stripe
-        if pack not in CREDIT_PACKS:
+        pack, next_url = self._credits_context(pack, kwargs.get('next', ''))
+        if not pack:
             return request.redirect('/ai/credits')
+        if request.env.user._is_public():
+            target = '/ai/credits?pack=' + quote(pack)
+            if next_url:
+                target += '&next=' + quote(next_url, safe='/')
+            return request.redirect(target)
         credits, cents = CREDIT_PACKS[pack]
         config = request.env['stripe.payment'].sudo().get_stripe_config()
         stripe.api_key = config['secret_key']
@@ -349,8 +406,8 @@ class AiController(http.Controller):
             # NOT session_id: that name is reserved by Odoo for its
             # own web session and is stripped from controller params,
             # so the Stripe reference never reached credits_success.
-            success_url=base + '/ai/credits/success?checkout_session_id={CHECKOUT_SESSION_ID}',
-            cancel_url=base + '/ai/credits',
+            success_url=base + '/ai/credits/success?checkout_session_id={CHECKOUT_SESSION_ID}' + (('&next=' + quote(next_url, safe='/')) if next_url else ''),
+            cancel_url=base + '/ai/credits?pack=' + pack + (('&next=' + quote(next_url, safe='/')) if next_url else ''),
             client_reference_id=str(request.env.user.id),
             metadata={'credits': str(credits),
                       'user_id': str(request.env.user.id)},
@@ -495,6 +552,7 @@ class AiController(http.Controller):
             'No payment reference found.' if is_en
             else 'Sem referência de pagamento.')
         balance = None
+        next_url = self._safe_next(kwargs.get('next') or request.httprequest.args.get('next') or (query.get('next') or [''])[0])
         if session_id:
             try:
                 config = request.env['stripe.payment'].sudo(
@@ -613,13 +671,21 @@ class AiController(http.Controller):
         if balance is not None:
             balance_html = '<p>%s: <strong>%d</strong></p>' % (
                 'Balance' if is_en else 'Saldo', balance)
+        next_html = ''
+        if next_url:
+            next_html = ('<p><a href="%s" style="display:inline-block;'
+                         'background:#C65D6B;color:#fff;padding:.7rem 1.4rem;'
+                         'border-radius:.5rem;text-decoration:none">%s</a></p>'
+                         % (escape(next_url, quote=True),
+                            'Back to the deck purchase' if is_en else
+                            'Voltar à compra do baralho'))
         html = (
             '<!DOCTYPE html><html lang="%s"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, '
             'initial-scale=1"><title>%s</title></head>'
             '<body style="font-family:sans-serif;background:#FAF2E4;'
             'color:#075F63;text-align:center;padding:3rem 1rem">'
-            '<h1>%s</h1><p>%s</p>%s'
+            '<h1>%s</h1><p>%s</p>%s%s'
             '<p><a href="/ai/credits" style="display:inline-block;'
             'background:#075F63;color:#fff;padding:.7rem 1.4rem;'
             'border-radius:.5rem;text-decoration:none">%s</a></p>'
@@ -627,7 +693,7 @@ class AiController(http.Controller):
             % ('en' if is_en else 'pt',
                'AI credits' if is_en else 'Créditos de IA',
                'AI credits' if is_en else 'Créditos de IA',
-               escape(message), balance_html,
+               escape(message), balance_html, next_html,
                'See my credits' if is_en else 'Ver os meus créditos'))
         return http.Response(
             html, content_type='text/html; charset=utf-8',
