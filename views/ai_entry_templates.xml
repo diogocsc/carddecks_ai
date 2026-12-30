@@ -9,10 +9,16 @@
     </template>
     <template id="create_deck_ai_button" inherit_id="carddecks_game_premium.deck_edit_page" name="Create Deck AI button">
         <xpath expr="//h1[contains(.,'Create Deck')]" position="after">
-            <p t-if="mode == 'create'">
+            <p t-if="mode == 'create' and is_premium">
                 <a href="/ai/generate" class="btn btn-outline-primary btn-sm">
                     <i class="fa fa-magic me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Ou gera o baralho com IA</t><t t-else="">Or generate the deck with AI</t>
                 </a>
+            </p>
+            <p t-if="mode == 'create' and not is_premium">
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled="disabled">
+                    <i class="fa fa-magic me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Gerar baralho com IA — disponível no Premium</t><t t-else="">Generate deck with AI — available on Premium</t>
+                </button>
+                <a href="/subscription" class="btn btn-link btn-sm"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Ver Premium</t><t t-else="">See Premium</t></a>
             </p>
         </xpath>
     </template>
@@ -20,6 +26,7 @@
     <template id="edit_deck_ai_more_cards" inherit_id="carddecks_game_premium.deck_edit_page" name="Edit Deck AI more cards">
         <xpath expr="//div[hasclass('deck-form-actions')]" position="after">
             <div t-if="mode == 'edit' and deck" class="mt-4 border rounded p-3">
+              <t t-if="is_premium">
                 <img t-if="deck.url" t-att-src="deck.url" style="width:120px;height:120px;object-fit:cover;border-radius:8px" class="mb-2" loading="lazy"/>
                 <div t-if="request.params.get('ai_error')" class="alert alert-warning">
                     <span t-esc="request.params.get('ai_error')"/>
@@ -64,6 +71,13 @@
                         <i class="fa fa-picture-o me-1"></i>Gerar imagens para todas as cartas + capa (10 créditos/carta + 15)
                     </button>
                 </form>
+              </t>
+              <t t-else="">
+                <h2 class="h6 text-muted"><i class="fa fa-magic me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Gerar mais cartas com IA</t><t t-else="">Generate more cards with AI</t></h2>
+                <p class="text-muted mb-2"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Disponível no Premium.</t><t t-else="">Available on Premium.</t></p>
+                <button type="button" class="btn btn-outline-secondary btn-sm" disabled="disabled"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Gerar com IA</t><t t-else="">Generate with AI</t></button>
+                <a href="/subscription" class="btn btn-link btn-sm"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Ver Premium</t><t t-else="">See Premium</t></a>
+              </t>
             </div>
         </xpath>
     </template>
@@ -71,7 +85,7 @@
     <template id="edit_deck_ai_card_image" inherit_id="carddecks_game_premium.deck_edit_page" name="Edit Deck AI card image">
         <xpath expr="//div[hasclass('deck-card-actions')]" position="inside">
             <img t-if="card.url" t-att-src="card.url" style="width:56px;height:56px;object-fit:cover;border-radius:6px" loading="lazy"/>
-            <form t-attf-action="/ai/generate/card-image/#{deck.id}/#{card.id}" method="post">
+            <form t-if="is_premium" t-attf-action="/ai/generate/card-image/#{deck.id}/#{card.id}" method="post">
                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
                 <button type="submit" class="btn btn-outline-primary btn-sm" title="Gerar imagem com IA — 10 créditos">
                     <i class="fa fa-magic me-1"></i>Imagem IA
