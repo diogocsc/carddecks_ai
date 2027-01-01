@@ -1,6 +1,6 @@
 {
     'name': 'Card Decks AI',
-    'version': '16.0.1.48.0',
+    'version': '16.0.1.49.0',
     'summary': 'AI generation of decks, cards and card images for premium users',
     'category': 'Website',
     # Print-shop PDF export moved to carddecks_print in
@@ -9,8 +9,10 @@
     # this module; migrations/16.0.1.42.0 removes the duplicated
     # PDF records this module used to own. See carddecks_print
     # README for the exact sequence.
+    # carddecks_images: GitHub image storage/proxy (upload delegates
+    # there; token/repo settings live there now).
     'depends': ['carddecks', 'carddecks_game_premium', 'subscription_plans',
-                'carddecks_marketplace'],
+                'carddecks_marketplace', 'carddecks_images'],
     'data': [
         'security/ir.model.access.csv',
         'security/rules.xml',

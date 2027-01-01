@@ -164,27 +164,10 @@ class AiProvider(models.AbstractModel):
 
 
     def upload_image_to_github(self, path, image_b64):
-        """Commit image (base64) to the images repo; return raw URL or ''."""
-        import requests
-        token = self._param('github_token')
-        repo = self._param('github_images_repo',
-                           'diogocsc/relationalgames_images')
-        if not token:
-            return ''
-        headers = {'Authorization': 'Bearer ' + token,
-                   'Accept': 'application/vnd.github+json'}
-        url = 'https://api.github.com/repos/%s/contents/%s' % (repo, path)
-        sha = None
-        existing = requests.get(url, headers=headers, timeout=30)
-        if existing.status_code == 200:
-            sha = existing.json().get('sha')
-        payload = {'message': 'AI image %s' % path, 'content': image_b64}
-        if sha:
-            payload['sha'] = sha
-        resp = requests.put(url, headers=headers, json=payload, timeout=60)
-        resp.raise_for_status()
-        return ('https://raw.githubusercontent.com/%s/main/%s' % (repo, path))
-
+        """Commit AI image via carddecks_images; return proxy URL
+        (/rg-images/...) or '' when GitHub is not configured."""
+        return self.env['carddecks.images.github'].upload(
+            path, image_b64, message='AI image %s' % path)
 
     # FLUX.2 klein 4B measured ~52 neurons/image; Workers Paid
     # includes 10,000 neurons/day (UTC), overage is billed.
