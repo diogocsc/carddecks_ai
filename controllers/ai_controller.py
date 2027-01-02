@@ -499,7 +499,7 @@ class AiController(http.Controller):
     @http.route('/ai/generate/card-image/<int:deck_id>/<int:card_id>',
                 type='http', auth='user', website=True, methods=['POST'],
                 csrf=True)
-    def generate_card_image(self, deck_id, card_id, **kwargs):
+    def generate_card_image(self, deck_id, card_id, return_to=None, **kwargs):
         redirect = self._premium_redirect()
         if redirect:
             return redirect
@@ -524,6 +524,8 @@ class AiController(http.Controller):
             card.write(vals)
         self._generate_image_for(deck, 'card_image', 10, prompt, apply,
                                      card=card)
+        if return_to == 'card':
+            return self._card_edit_redirect(deck, card)
         return self._edit_redirect(deck)
 
 
@@ -580,6 +582,22 @@ class AiController(http.Controller):
             deck.id, quote('A gerar imagens em segundo plano. '
                            'Atualiza a página daqui a uns minutos.')))
 
+
+    def _card_edit_redirect(self, deck, card):
+        error = getattr(self, '_last_error', '')
+        if error:
+            from urllib.parse import quote
+            return request.redirect(
+                '/my/deck/%d/card/%d/edit?ai_error=%s' % (
+                    deck.id, card.id, quote(error[:300])))
+        notice = getattr(self, '_cost_notice', '')
+        if notice:
+            from urllib.parse import quote
+            return request.redirect(
+                '/my/deck/%d/card/%d/edit?ai_notice=%s' % (
+                    deck.id, card.id, quote(notice)))
+        return request.redirect(
+            '/my/deck/%d/card/%d/edit' % (deck.id, card.id))
 
     def _edit_redirect(self, deck):
         error = getattr(self, '_last_error', '')

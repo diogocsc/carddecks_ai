@@ -221,6 +221,42 @@
         <xpath expr="//button[contains(@class,'btn-outline-danger')]" position="replace"><button type="submit" class="btn btn-outline-danger btn-sm w-100"><i class="fa fa-trash me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Apagar</t><t t-else="">Delete</t></button></xpath>
     </template>
 
+    <!-- Card detail/editor: generate this card image with AI -->
+    <template id="card_edit_ai_image" inherit_id="carddecks_game_premium.card_edit_page"
+              name="Card editor AI image">
+        <xpath expr="//div[hasclass('deck-editor-surface')]" position="before">
+            <t t-set="ai_en" t-value="(request.context.get('lang') or '').startswith('en')"/>
+            <t t-set="ai_is_premium" t-value="user.has_group('base.group_system') or request.env['user.subscription'].sudo().user_has_premium_access(user.id)"/>
+            <div class="border rounded p-3 mb-3">
+                <div t-if="request.params.get('ai_error')" class="alert alert-warning">
+                    <span t-esc="request.params.get('ai_error')"/>
+                    <a href="/credits" class="alert-link ms-2"><t t-if="ai_en">Buy credits</t><t t-else="">Comprar créditos</t></a>
+                </div>
+                <div t-if="request.params.get('ai_notice')" class="alert alert-info">
+                    <span t-esc="request.params.get('ai_notice')"/>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                    <img t-if="card.url" t-att-src="card.url" style="width:88px;height:88px;object-fit:cover;border-radius:8px" loading="lazy"/>
+                    <div>
+                        <h2 class="h6 mb-1"><i class="fa fa-magic me-1"></i><t t-if="ai_en">Card image with AI</t><t t-else="">Imagem da carta com IA</t></h2>
+                        <p class="text-muted small mb-2"><t t-if="ai_en">Generating an image automatically enables “Display text below image”.</t><t t-else="">Ao gerar uma imagem, “Mostrar texto por baixo da imagem” fica automaticamente ativo.</t></p>
+                        <form t-if="ai_is_premium" t-attf-action="/ai/generate/card-image/#{deck.id}/#{card.id}" method="post">
+                            <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                            <input type="hidden" name="return_to" value="card"/>
+                            <button type="submit" class="btn btn-outline-primary btn-sm">
+                                <i class="fa fa-picture-o me-1"></i><t t-if="ai_en">Generate image with AI — 10 credits</t><t t-else="">Gerar imagem com IA — 10 créditos</t>
+                            </button>
+                        </form>
+                        <t t-else="">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="disabled"><t t-if="ai_en">Generate image with AI — available on Premium</t><t t-else="">Gerar imagem com IA — disponível no Premium</t></button>
+                            <a href="/subscription" class="btn btn-link btn-sm"><t t-if="ai_en">See Premium</t><t t-else="">Ver Premium</t></a>
+                        </t>
+                    </div>
+                </div>
+            </div>
+        </xpath>
+    </template>
+
     <!-- Card editor: category placeholder PT/EN -->
     <template id="card_edit_pt" inherit_id="carddecks_game_premium.card_edit_page"
               name="Card editor PT" priority="20">
