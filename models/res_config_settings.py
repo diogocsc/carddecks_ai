@@ -35,3 +35,19 @@ class ResConfigSettings(models.TransientModel):
         string='Cloudflare Image Model',
         default='@cf/black-forest-labs/flux-2-klein-4b',
         config_parameter='carddecks_ai.cloudflare_model')
+
+    # "Draw it yourself" popup before AI image generation:
+    # free drawing lessons offered instead of generating.
+    carddecks_ai_drawing_popup_enabled = fields.Boolean(
+        string='Drawing Lessons Popup',
+        default=True,
+        config_parameter='carddecks_ai.drawing_popup_enabled',
+        help='Show free drawing lessons before generating a '
+             'cover/card image with AI.')
+    carddecks_ai_drawing_lessons = fields.Char(
+        string='Free Drawing Lessons',
+        default='Drawabox | https://drawabox.com/\n'
+                'Ctrl+Paint | https://www.ctrlpaint.com/',
+        config_parameter='carddecks_ai.drawing_lessons',
+        help='One lesson per line: Name | URL. Defaults are '
+             'free lessons. Empty = no lessons listed.')

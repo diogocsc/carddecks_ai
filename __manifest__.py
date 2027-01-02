@@ -1,6 +1,6 @@
 {
     'name': 'Card Decks AI',
-    'version': '16.0.1.49.0',
+    'version': '16.0.1.50.0',
     'summary': 'AI generation of decks, cards and card images for premium users',
     'category': 'Website',
     # Print-shop PDF export moved to carddecks_print in
@@ -22,6 +22,12 @@
         'views/ai_entry_templates.xml',
         'views/ai_badge_templates.xml',
     ],
+    'assets': {
+        'web.assets_frontend': [
+            'carddecks_ai/static/src/css/ai_draw_popup.css',
+            'carddecks_ai/static/src/js/ai_draw_popup.js',
+        ],
+    },
     'installable': True,
     'license': 'LGPL-3',
 }

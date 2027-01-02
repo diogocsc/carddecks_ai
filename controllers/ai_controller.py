@@ -1,6 +1,7 @@
 import json
 import logging
 import threading
+import time
 
 from odoo import api, http
 from odoo.http import request
@@ -20,6 +21,90 @@ class AiController(http.Controller):
         if request.env['user.subscription'].sudo().user_has_premium_access(user.id):
             return None
         return request.redirect('/subscription?ai_premium=1')
+
+    def _impact_vals(self, env, kind, started, prompt='',
+                     output='', refunded=False):
+        """Measured cost/impact for the generation registry.
+
+        Records only what is measured: 1 provider generation
+        call, duration, prompt/output characters, credits (on
+        the record) and, for Cloudflare images, neurons from
+        the measured per-image figure plus the marginal overage
+        price. Energy (kWh/CO2) per call is not reported by the
+        providers, so it is stated as unknown, never invented.
+        """
+        provider_model = env['carddecks.ai.provider']
+        is_image = kind in ('cover', 'card_image')
+        provider = (provider_model.image_provider() if is_image
+                    else provider_model.text_provider())
+        neurons = 0
+        cost = 0.0
+        if is_image and provider == 'cloudflare':
+            neurons = provider_model.CF_NEURONS_PER_IMAGE
+            # Published overage price $0.011/1,000 neurons;
+            # inside the daily included allowance the marginal
+            # cost is 0, so this is an upper-bound estimate.
+            cost = neurons * 0.011 / 1000.0
+            note = ('neurons estimated from measured %d/image; '
+                    'energy per call not reported by provider'
+                    % neurons)
+        elif is_image:
+            note = ('provider does not report neurons/energy '
+                    'per call')
+        else:
+            note = ('provider does not report tokens/energy '
+                    'per call; prompt/output characters '
+                    'measured instead')
+        model_name = ''
+        try:
+            model_name = provider_model._param(
+                ('cloudflare_model' if provider == 'cloudflare'
+                 else provider + '_model'), '')
+        except Exception:
+            pass
+        return {
+            'provider': provider,
+            'model_name': model_name,
+            'api_calls': 1,
+            'neurons_estimate': neurons,
+            'duration_seconds': round(time.time() - started, 2),
+            'prompt_chars': len(prompt or ''),
+            'output_chars': len(output or ''),
+            'credits_refunded': refunded,
+            'cost_estimate': cost,
+            'impact_note': note,
+        }
+
+    @http.route('/ai/drawing-lessons', type='http', auth='user',
+                website=True, methods=['GET'], csrf=False)
+    def drawing_lessons(self, **kwargs):
+        """Config for the "draw it yourself" popup.
+
+        Settings -> Card Decks AI -> Drawing Lessons Popup.
+        Only http(s) lesson URLs are returned.
+        """
+        ICP = request.env['ir.config_parameter'].sudo()
+        enabled = ICP.get_param(
+            'carddecks_ai.drawing_popup_enabled', 'True')
+        raw = ICP.get_param(
+            'carddecks_ai.drawing_lessons',
+            'Drawabox | https://drawabox.com/\n'
+            'Ctrl+Paint | https://www.ctrlpaint.com/')
+        lessons = []
+        for line in (raw or '').splitlines():
+            if '|' not in line:
+                continue
+            name, url = [part.strip()
+                         for part in line.split('|', 1)]
+            if name and (url.startswith('https://')
+                         or url.startswith('http://')):
+                lessons.append({'name': name, 'url': url})
+        return request.make_response(
+            json.dumps({
+                'enabled': str(enabled).lower()
+                           not in ('false', '0', ''),
+                'lessons': lessons}),
+            headers=[('Content-Type', 'application/json')])
 
     @http.route('/ai/generate', type='http', auth='user', website=True)
     def generate_page(self, **kwargs):
@@ -50,6 +135,7 @@ class AiController(http.Controller):
             'user_id': env.user.id, 'kind': 'deck', 'credits': credits,
             'prompt': theme, 'state': 'running',
         })
+        started = time.time()
         try:
             account.debit(credits, 'Generate deck: %s' % theme[:80])
             prompt = (
@@ -72,8 +158,10 @@ class AiController(http.Controller):
             for card_text in data.get('cards', [])[:count]:
                 Card.create({'deck': deck.id, 'cardText': card_text,
                              'ai_generated': True})
-            generation.write({'state': 'done', 'deck_id': deck.id,
-                              'provider': env['carddecks.ai.provider'].text_provider()})
+            generation.write(dict(
+                {'state': 'done', 'deck_id': deck.id},
+                **self._impact_vals(env, 'deck', started,
+                                    prompt, text)))
             if with_images:
                 self._generate_all_images(deck)
             return request.redirect('/my/deck/%d/edit' % deck.id)
@@ -84,7 +172,10 @@ class AiController(http.Controller):
                     account.credit(credits, 'Refund failed generation')
                 except Exception:
                     pass
-            generation.write({'state': 'failed', 'error': str(e)})
+            generation.write(dict(
+                {'state': 'failed', 'error': str(e)},
+                **self._impact_vals(env, 'deck', started,
+                                    refunded=True)))
             return request.redirect('/ai/generate?error=' + str(e)[:200])
 
 
@@ -106,6 +197,7 @@ class AiController(http.Controller):
             'user_id': env.user.id, 'kind': 'cards', 'credits': credits,
             'prompt': deck.name, 'state': 'running', 'deck_id': deck.id,
         })
+        started = time.time()
         try:
             account.debit(credits, 'More cards: %s' % deck.name[:80])
             existing = env['carddecks.card'].sudo().search(
@@ -124,15 +216,20 @@ class AiController(http.Controller):
             for card_text in data.get('cards', [])[:count]:
                 Card.create({'deck': deck.id, 'cardText': card_text,
                              'ai_generated': True})
-            generation.write({'state': 'done',
-                              'provider': env['carddecks.ai.provider'].text_provider()})
+            generation.write(dict(
+                {'state': 'done'},
+                **self._impact_vals(env, 'cards', started,
+                                    prompt, text)))
         except Exception as e:
             _logger.exception('AI more-cards generation failed')
             try:
                 account.credit(credits, 'Refund failed generation')
             except Exception:
                 pass
-            generation.write({'state': 'failed', 'error': str(e)})
+            generation.write(dict(
+                {'state': 'failed', 'error': str(e)},
+                **self._impact_vals(env, 'cards', started,
+                                    refunded=True)))
         return request.redirect('/my/deck/%d/edit' % deck.id)
 
 
@@ -146,6 +243,7 @@ class AiController(http.Controller):
             'card_id': card.id if card else False})
         self._last_error = ''
         self._cost_notice = ''
+        started = time.time()
         debited = False
         applied = False
         try:
@@ -154,8 +252,10 @@ class AiController(http.Controller):
             image_b64 = env['carddecks.ai.provider'].generate_image(prompt)
             apply(image_b64)
             applied = True
-            generation.write({'state': 'done',
-                              'provider': env['carddecks.ai.provider'].image_provider()})
+            generation.write(dict(
+                {'state': 'done'},
+                **self._impact_vals(env, kind, started, prompt,
+                                    image_b64)))
             try:
                 self._cost_notice = env[
                     'carddecks.ai.provider'].cloudflare_cost_notice()
@@ -168,8 +268,11 @@ class AiController(http.Controller):
             if applied:
                 # Image was generated and saved: keep the debit, no refund,
                 # and do not show the user a failure banner.
-                generation.write({'state': 'done',
-                                  'error': 'post-apply: %s' % e})
+                generation.write(dict(
+                    {'state': 'done',
+                     'error': 'post-apply: %s' % e},
+                    **self._impact_vals(env, kind, started,
+                                        prompt)))
                 if getattr(self, '_env', None):
                     env.cr.commit()
                 return
@@ -178,7 +281,10 @@ class AiController(http.Controller):
                     account.credit(credits, 'Refund failed generation')
                 except Exception:
                     pass
-            generation.write({'state': 'failed', 'error': str(e)})
+            generation.write(dict(
+                {'state': 'failed', 'error': str(e)},
+                **self._impact_vals(env, kind, started, prompt,
+                                    refunded=debited)))
             self._last_error = str(e)
 
     @http.route('/ai/generate/cover/<int:deck_id>', type='http', auth='user',

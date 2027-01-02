@@ -5,14 +5,36 @@
         <field name="model">carddecks.ai.generation</field>
         <field name="arch" type="xml">
             <tree><field name="create_date"/><field name="user_id"/><field name="kind"/>
-            <field name="provider"/><field name="state"/><field name="credits"/>
-            <field name="cost_estimate"/><field name="deck_id"/><field name="card_id" optional="hide"/></tree>
+            <field name="provider"/><field name="model_name" optional="hide"/>
+            <field name="state"/><field name="credits"/>
+            <field name="credits_refunded" optional="hide"/>
+            <field name="api_calls"/><field name="neurons_estimate"/>
+            <field name="duration_seconds" optional="hide"/>
+            <field name="prompt_chars" optional="hide"/>
+            <field name="output_chars" optional="hide"/>
+            <field name="cost_estimate"/><field name="deck_id"/>
+            <field name="card_id" optional="hide"/>
+            <field name="impact_note" optional="hide"/></tree>
+        </field>
+    </record>
+    <record id="view_ai_generation_pivot" model="ir.ui.view">
+        <field name="name">carddecks.ai.generation.pivot</field>
+        <field name="model">carddecks.ai.generation</field>
+        <field name="arch" type="xml">
+            <pivot string="AI cost/impact (measured)">
+                <field name="kind" type="row"/>
+                <field name="provider" type="col"/>
+                <field name="credits" type="measure"/>
+                <field name="api_calls" type="measure"/>
+                <field name="neurons_estimate" type="measure"/>
+                <field name="cost_estimate" type="measure"/>
+            </pivot>
         </field>
     </record>
     <record id="action_ai_generation" model="ir.actions.act_window">
         <field name="name">AI Generations</field>
         <field name="res_model">carddecks.ai.generation</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">tree,pivot,graph,form</field>
     </record>
 
     <menuitem id="menu_carddecks_ai_root" name="Card Decks AI" sequence="90"/>
