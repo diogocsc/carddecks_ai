@@ -32,6 +32,9 @@
                     <span t-esc="request.params.get('ai_error')"/>
                     <a href="/credits" class="alert-link ms-2">Comprar créditos</a>
                 </div>
+                <div t-if="request.params.get('ai_notice')" class="alert alert-success">
+                    <span t-esc="request.params.get('ai_notice')"/>
+                </div>
                 <h2 class="h6"><i class="fa fa-magic me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Gerar mais cartas com IA</t><t t-else="">Generate more cards with AI</t></h2>
                 <form t-attf-action="/ai/generate/cards/#{deck.id}" method="post" class="row g-2 align-items-end">
                     <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
@@ -71,6 +74,38 @@
                         <i class="fa fa-picture-o me-1"></i>Gerar imagens para todas as cartas + capa (10 créditos/carta + 15)
                     </button>
                 </form>
+                <t t-if="len(deck_languages) &gt; 1">
+                <h2 class="h6 mt-3"><i class="fa fa-language me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Traduzir todas as cartas com IA</t><t t-else="">Translate all cards with AI</t></h2>
+                <p class="text-muted small mb-2"><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Traduz todas as cartas (e o nome/descrição) de uma língua instalada para outra, de uma só vez. Os textos originais ficam intactos; as traduções existentes na língua de destino são substituídas. Custo: até 12 cartas 5 créditos, até 24: 10, até 36: 15, até 48: 20, depois +10 por cada 24.</t><t t-else="">Translates every card (plus name/description) from one installed language to another, in one go. Original texts stay untouched; existing translations in the target language are replaced. Cost: up to 12 cards 5 credits, up to 24: 10, up to 36: 15, up to 48: 20, then +10 per 24.</t></p>
+                <t t-set="current_code" t-value="request.context.get('lang') or ''"/>
+                <t t-set="other_codes" t-value="[l.code for l in deck_languages if l.code != current_code]"/>
+                <form t-attf-action="/ai/translate/deck/#{deck.id}" method="post" class="row g-2 align-items-end"
+                      t-att-onsubmit="'return confirm(\'Traduzir todas as cartas? As traduções existentes na língua de destino são substituídas; os originais ficam intactos.\')' if not current_code.startswith('en') else 'return confirm(\'Translate all cards? Existing translations in the target language are replaced; originals stay untouched.\')'">
+                    <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+                    <div class="col-auto">
+                        <label class="form-label small mb-0"><t t-if="not current_code.startswith('en')">De</t><t t-else="">From</t></label>
+                        <select name="source_lang" class="form-select form-select-sm">
+                            <option t-foreach="deck_languages" t-as="deck_lang" t-att-value="deck_lang.code"
+                                    t-att-selected="deck_lang.code == current_code"
+                                    t-esc="deck_lang.name"/>
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <label class="form-label small mb-0"><t t-if="not current_code.startswith('en')">Para</t><t t-else="">To</t></label>
+                        <select name="target_lang" class="form-select form-select-sm">
+                            <option t-foreach="deck_languages" t-as="deck_lang" t-att-value="deck_lang.code"
+                                    t-att-selected="other_codes and deck_lang.code == other_codes[0]"
+                                    t-esc="deck_lang.name"/>
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-outline-primary btn-sm">
+                            <i class="fa fa-language me-1"></i><t t-if="not current_code.startswith('en')">Traduzir todas</t><t t-else="">Translate all</t>
+                        </button>
+                    </div>
+                </form>
+                </t>
+
               </t>
               <t t-else="">
                 <h2 class="h6 text-muted"><i class="fa fa-magic me-1"></i><t t-if="not ((request.context.get('lang') or '').startswith('en'))">Gerar mais cartas com IA</t><t t-else="">Generate more cards with AI</t></h2>

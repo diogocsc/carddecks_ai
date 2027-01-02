@@ -11,6 +11,7 @@ class AiGeneration(models.Model):
         ('deck', 'Deck'), ('cards', 'Extra cards'),
         ('cover', 'Cover image'), ('card_image', 'Card image'),
         ('rewrite', 'Rewrite card'),
+        ('translation', 'Translate deck'),
     ], required=True)
     provider = fields.Char()
     model_name = fields.Char()
